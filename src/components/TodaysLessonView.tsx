@@ -13,7 +13,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { ALL_ORDERED_LESSONS, CefrLevelId } from '../data/cefrLevels';
+import { ALL_ORDERED_LESSONS, CEFR_LEVELS, CefrLevelId, getCefrMeta } from '../data/cefrLevels';
 import { LessonPracticePackItem, LessonTranslationPackItem } from '../data/dailyLessonPacks';
 import { LESSON_ROMAN_EXPLANATIONS } from '../data/romanUrduHelpers';
 import {
@@ -30,6 +30,9 @@ interface TodaysLessonViewProps {
   todaysLesson: TodaysLessonState;
   focusLevel: CefrLevelId;
   focusLevelPct: number;
+  selectedStudyLevel: CefrLevelId | 'auto';
+  cefrProgress: { id: CefrLevelId; label: string; percentage: number }[];
+  onSelectStudyLevel: (level: CefrLevelId | 'auto') => void;
   todayNewWords: DictionaryWord[];
   pendingDueReviews: DictionaryWord[];
   reviewedDueTodayWords: DictionaryWord[];
@@ -52,6 +55,9 @@ export const TodaysLessonView: React.FC<TodaysLessonViewProps> = ({
   todaysLesson,
   focusLevel,
   focusLevelPct,
+  selectedStudyLevel,
+  cefrProgress,
+  onSelectStudyLevel,
   todayNewWords,
   pendingDueReviews,
   reviewedDueTodayWords,
@@ -967,6 +973,8 @@ export const TodaysLessonView: React.FC<TodaysLessonViewProps> = ({
     },
   ];
 
+  const focusMeta = getCefrMeta(focusLevel);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-blue-200/15 pb-4">
@@ -979,21 +987,58 @@ export const TodaysLessonView: React.FC<TodaysLessonViewProps> = ({
             <span>Home</span>
           </button>
           <h1 className="text-xl sm:text-2xl font-bold text-[#0B1F3A] dark:text-white">
-            Today’s Lesson
+            Today’s Lesson · {focusMeta.label}
           </h1>
           <p className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-[#1E3A8A] dark:text-sky-300" />
             <span>
-              {todaysLesson.date} · Focus: <strong>Level {focusLevel}</strong> ({focusLevelPct}%
-              complete)
+              {todaysLesson.date} · {focusMeta.urduSummary} ({focusLevelPct}% complete)
             </span>
           </p>
         </div>
 
         <div className="px-4 py-2 rounded-full bg-[#0F294D] text-white dark:bg-sky-400/20 dark:border dark:border-sky-400/35 dark:text-sky-200 text-xs font-semibold">
-          {focusLevel === 'A1'
-            ? 'Pehle A1 Syllabus Mukammal Karen'
+          {selectedStudyLevel === 'auto'
+            ? `Auto Level: ${focusLevel}`
             : `${focusLevel} Syllabus Active`}
+        </div>
+      </div>
+
+      {/* CEFR Level Syllabus Selector Bar */}
+      <div className="bg-white dark:bg-[#102342] border border-slate-200 dark:border-blue-200/15 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          Course Level (A1 → C2):
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onSelectStudyLevel('auto')}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+              selectedStudyLevel === 'auto'
+                ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#0A1931] dark:text-slate-300 dark:hover:text-white'
+            }`}
+          >
+            Auto Progression
+          </button>
+          {CEFR_LEVELS.map((lvl) => {
+            const pct = cefrProgress.find((c) => c.id === lvl.id)?.percentage ?? 0;
+            const isSelected = selectedStudyLevel === lvl.id || (selectedStudyLevel === 'auto' && focusLevel === lvl.id);
+            return (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => onSelectStudyLevel(lvl.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors tabular-nums ${
+                  isSelected
+                    ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124]'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#0A1931] dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {lvl.id} ({pct}%)
+              </button>
+            );
+          })}
         </div>
       </div>
 

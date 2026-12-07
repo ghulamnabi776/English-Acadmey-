@@ -1,6 +1,7 @@
 import { GRAMMAR_PART_1 } from './grammarPart1';
 import { GRAMMAR_PART_2 } from './grammarPart2';
 import { GRAMMAR_PART_3 } from './grammarPart3';
+import { GRAMMAR_PART_4 } from './grammarPart4';
 
 export interface GrammarExample {
   en: string;
@@ -64,4 +65,5 @@ export const GRAMMAR_CHAPTERS: GrammarChapter[] = [
   ...GRAMMAR_PART_1,
   ...GRAMMAR_PART_2,
   ...GRAMMAR_PART_3,
+  ...GRAMMAR_PART_4,
 ];

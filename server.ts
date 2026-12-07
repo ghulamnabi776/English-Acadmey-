@@ -339,6 +339,17 @@ Score accurately from 0 to 100 based on grammar, tense accuracy, spelling, vocab
     }
   });
 
+  app.get('/api/download-html', (_req, res) => {
+    const standalonePath = path.resolve(__dirname, 'zero-to-hero-academy.html');
+    const distIndexPath = path.resolve(__dirname, 'dist', 'index.html');
+    const target = fs.existsSync(standalonePath) ? standalonePath : distIndexPath;
+    if (fs.existsSync(target)) {
+      res.download(target, 'Zero-to-Hero-English-Academy.html');
+    } else {
+      res.status(404).send('Single HTML bundle not built yet.');
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Award,
   BellRing,
@@ -46,6 +47,9 @@ interface SpatialLayoutProps {
   activeMistakesCount: number;
   weakTopics: { topic: string; count: number }[];
   cefrProgress: SidebarCefrProgress[];
+  selectedStudyLevel: CefrLevelId | 'auto';
+  activeCefrId: CefrLevelId;
+  onSelectStudyLevel: (level: CefrLevelId | 'auto') => void;
   isWeeklyTestDue: boolean;
   daysUntilWeeklyTest: number;
   todayLessonDone: number;
@@ -82,6 +86,9 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
   activeMistakesCount,
   weakTopics,
   cefrProgress,
+  selectedStudyLevel,
+  activeCefrId,
+  onSelectStudyLevel,
   isWeeklyTestDue,
   daysUntilWeeklyTest,
   todayLessonDone,
@@ -89,6 +96,13 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
   children,
 }) => {
   const totalDue = dueChaptersCount + dueVocabCount;
+  const contentScrollRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (contentScrollRef.current) {
+      contentScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [activeSection]);
 
   return (
     <div className="spatial-room-bg min-h-screen w-full relative flex flex-col items-center justify-center p-2 sm:p-4 lg:p-6 overflow-x-hidden transition-colors duration-200">
@@ -186,19 +200,29 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
 
             {/* Section Quick Tabs (Desktop) */}
             <div className="hidden xl:flex items-center gap-1 bg-slate-100/90 dark:bg-[#051020]/90 p-1 rounded-full border border-slate-200 dark:border-sky-400/15">
-              {DOCK_ITEMS.slice(0, 6).map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => onSelectSection(item.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    activeSection === item.id
-                      ? 'bg-[#0F294D] text-white shadow-sm dark:bg-[#FFB02E] dark:text-[#040C18] dark:font-semibold'
-                      : 'text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+              {DOCK_ITEMS.slice(0, 6).map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => onSelectSection(item.id)}
+                    className={`relative px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'text-white dark:text-[#040C18] dark:font-semibold'
+                        : 'text-slate-600 hover:text-[#0B1F3A] dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="spatial-top-tab-pill"
+                        transition={{ type: 'spring', stiffness: 440, damping: 34 }}
+                        className="absolute inset-0 rounded-full bg-[#0F294D] dark:bg-[#FFB02E] shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{item.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
@@ -212,24 +236,42 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
                 </button>
               )}
 
-              <button
-                onClick={onToggleTheme}
-                aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                className="px-3 py-2 rounded-full bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-[#0B1F3A] dark:bg-[#09182D] dark:hover:bg-[#102544] dark:border-sky-400/20 dark:text-sky-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 min-h-[38px]"
+              <div
+                role="group"
+                aria-label="Theme mode"
+                className="inline-flex items-center rounded-full p-0.5 bg-slate-100 border border-slate-200 dark:bg-[#09182D] dark:border-sky-400/20 shrink-0 min-h-[38px]"
               >
-                {theme === 'dark' ? (
-                  <>
-                    <Sun className="w-3.5 h-3.5 text-[#FFB02E]" />
-                    <span className="hidden sm:inline">Light</span>
-                  </>
-                ) : (
-                  <>
-                    <Moon className="w-3.5 h-3.5 text-[#0F294D]" />
-                    <span className="hidden sm:inline">Dark</span>
-                  </>
-                )}
-              </button>
+                <button
+                  onClick={() => {
+                    if (theme === 'dark') onToggleTheme();
+                  }}
+                  aria-label="Switch to White Mode"
+                  title="White Mode"
+                  className={`px-2.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                    theme === 'light'
+                      ? 'bg-[#0F294D] text-white shadow-xs'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Sun className="w-3.5 h-3.5" />
+                  <span>White</span>
+                </button>
+                <button
+                  onClick={() => {
+                    if (theme === 'light') onToggleTheme();
+                  }}
+                  aria-label="Switch to Dark Mode"
+                  title="Dark Mode"
+                  className={`px-2.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                    theme === 'dark'
+                      ? 'bg-[#FFB02E] text-[#040C18] shadow-xs'
+                      : 'text-slate-600 hover:text-[#0B1F3A]'
+                  }`}
+                >
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>Dark</span>
+                </button>
+              </div>
 
               <button
                 onClick={onOpenTutor}
@@ -244,12 +286,26 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
           {/* 2-Column Split Interior */}
           <div className="flex-1 flex flex-col lg:flex-row min-h-0">
             {/* Left Main Learning Workspace */}
-            <section className="flex-1 lg:w-[66%] overflow-y-auto glass-scroll p-5 sm:p-7">
-              {children}
+            <section
+              ref={contentScrollRef}
+              className="flex-1 lg:w-[66%] overflow-y-auto glass-scroll scroll-smooth p-5 sm:p-7"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeSection}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="will-change-transform"
+                >
+                  {children}
+                </motion.div>
+              </AnimatePresence>
             </section>
 
             {/* Right Contextual Sidebar (Levels A1->C1-C2, Today's Lesson, Weekly Test & Smart Revision) */}
-            <aside className="lg:w-[34%] border-t lg:border-t-0 lg:border-l border-slate-200/90 dark:border-sky-400/12 overflow-y-auto glass-scroll p-5 sm:p-6 flex flex-col gap-5 bg-slate-50/75 dark:bg-[#050E1E]/85">
+            <aside className="lg:w-[34%] border-t lg:border-t-0 lg:border-l border-slate-200/90 dark:border-sky-400/12 overflow-y-auto glass-scroll scroll-smooth p-5 sm:p-6 flex flex-col gap-5 bg-slate-50/75 dark:bg-[#050E1E]/85">
               {/* Quick Today's Lesson & Weekly Test Cards */}
               <div className="space-y-2.5">
                 <button
@@ -321,40 +377,62 @@ export const SpatialLayout: React.FC<SpatialLayoutProps> = ({
 
               {/* English Levels Progress (A1 -> C1-C2) */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-semibold text-slate-600 dark:text-[#A6B8CC] uppercase tracking-wider">
-                    Level Progress (A1 → C2)
+                    Syllabus Level (A1 → C2)
                   </h2>
                   <button
-                    onClick={() => onSelectSection('progress')}
-                    className="text-xs font-semibold text-[#1E3A8A] hover:text-[#0B1F3A] dark:text-[#FFB02E] dark:hover:text-amber-300"
+                    onClick={() => onSelectStudyLevel('auto')}
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full transition-colors ${
+                      selectedStudyLevel === 'auto'
+                        ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+                        : 'text-[#1E3A8A] hover:underline dark:text-[#FFB02E]'
+                    }`}
                   >
-                    Details
+                    Auto
                   </button>
                 </div>
                 <div className="space-y-2">
-                  {cefrProgress.map((lvl) => (
-                    <div key={lvl.id} className="space-y-1">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-[#0B1F3A] dark:text-slate-200 font-medium">
-                          {lvl.label}
-                        </span>
-                        <span className="text-slate-600 dark:text-[#A6B8CC] tabular-nums">
-                          {lvl.percentage}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-slate-200 dark:bg-sky-300/12 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            lvl.percentage >= 100
-                              ? 'bg-emerald-600 dark:bg-emerald-400'
-                              : 'bg-[#0F294D] dark:bg-[#FFB02E]'
-                          }`}
-                          style={{ width: `${lvl.percentage}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                  {cefrProgress.map((lvl) => {
+                    const isFocused = lvl.id === activeCefrId;
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        onClick={() => onSelectStudyLevel(lvl.id)}
+                        className={`w-full text-left space-y-1 rounded-xl p-1.5 -mx-1.5 transition-colors ${
+                          isFocused
+                            ? 'bg-blue-50/90 dark:bg-[#0D213D]'
+                            : 'hover:bg-slate-100/80 dark:hover:bg-[#0A1A32]'
+                        }`}
+                      >
+                        <div className="flex justify-between text-xs">
+                          <span
+                            className={`font-medium ${
+                              isFocused
+                                ? 'text-[#0F294D] dark:text-[#FFB02E] font-semibold'
+                                : 'text-[#0B1F3A] dark:text-slate-200'
+                            }`}
+                          >
+                            {lvl.label}
+                          </span>
+                          <span className="text-slate-600 dark:text-[#A6B8CC] tabular-nums">
+                            {lvl.percentage}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-sky-300/12 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-[width] duration-500 ease-out ${
+                              lvl.percentage >= 100
+                                ? 'bg-emerald-600 dark:bg-emerald-400'
+                                : 'bg-[#0F294D] dark:bg-[#FFB02E]'
+                            }`}
+                            style={{ width: `${lvl.percentage}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

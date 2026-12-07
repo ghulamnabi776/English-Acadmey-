@@ -7,6 +7,7 @@ import {
   FileCheck2,
   RotateCcw,
 } from 'lucide-react';
+import { CEFR_LEVELS, CefrLevelId } from '../data/cefrLevels';
 import { GRAMMAR_CHAPTERS } from '../data/grammarCurriculum';
 import {
   ERROR_CORRECTIONS,
@@ -17,6 +18,7 @@ import { ExamResult, ExamType, MistakeEntry } from '../types/learning';
 
 interface ExamsAndPracticeViewProps {
   initialTab?: 'practice' | 'exams' | 'mistakes';
+  activeCefrLevel?: CefrLevelId;
   mistakes: MistakeEntry[];
   exams: ExamResult[];
   onLogMistakes: (
@@ -73,6 +75,7 @@ const EXAM_BLUEPRINTS: {
 
 export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
   initialTab,
+  activeCefrLevel,
   mistakes,
   exams,
   onLogMistakes,
@@ -81,6 +84,8 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
 }) => {
   const [tab, setTab] = useState<'practice' | 'exams' | 'mistakes'>(initialTab || 'practice');
   const [practiceMode, setPracticeMode] = useState<'blanks' | 'formation' | 'correction'>('blanks');
+  const [practiceLevelFilter, setPracticeLevelFilter] = useState<'all' | CefrLevelId>('all');
+  const [selectedExamCefr, setSelectedExamCefr] = useState<'all' | CefrLevelId>('all');
 
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -98,6 +103,7 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
   const [errChoice, setErrChoice] = useState<string | null>(null);
 
   const [activeExamType, setActiveExamType] = useState<ExamType | null>(null);
+  const [examTitleOverride, setExamTitleOverride] = useState<string | null>(null);
   const [examQuestions, setExamQuestions] = useState<BuiltExamQuestion[]>([]);
   const [examAnswers, setExamAnswers] = useState<Record<string, string>>({});
   const [examStartedAt, setExamStartedAt] = useState<number>(0);
@@ -121,10 +127,17 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
     return () => window.clearInterval(t);
   }, [activeExamType, examStartedAt, examResult]);
 
-  const allBankQuestions = useMemo<BuiltExamQuestion[]>(() => {
-    const grammarQs: BuiltExamQuestion[] = GRAMMAR_CHAPTERS.flatMap((ch) =>
+  const allBankQuestions = useMemo<(BuiltExamQuestion & { cefrLevel: CefrLevelId })[]>(() => {
+    const chapterLevelLookup = new Map<string, CefrLevelId>();
+    for (const lvl of CEFR_LEVELS) {
+      for (const chId of lvl.chapterIds) {
+        chapterLevelLookup.set(chId, lvl.id);
+      }
+    }
+    const grammarQs = GRAMMAR_CHAPTERS.flatMap((ch) =>
       ch.chapterTest.map((q) => ({
         id: q.id,
+        cefrLevel: chapterLevelLookup.get(ch.id) || ('A1' as CefrLevelId),
         topicTitle: `${ch.title} (${q.topicTag})`,
         question: q.question,
         options: q.options,
@@ -133,8 +146,9 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
         explanationUrdu: q.explanationUrdu,
       }))
     );
-    const errorQs: BuiltExamQuestion[] = ERROR_CORRECTIONS.map((ec) => ({
+    const errorQs = ERROR_CORRECTIONS.map((ec) => ({
       id: ec.id,
+      cefrLevel: ec.cefrLevel,
       topicTitle: `Error Correction: ${ec.topicTitle}`,
       question: `Correct the sentence: "${ec.faultySentence}"`,
       options: ec.options,
@@ -145,11 +159,18 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
     return [...grammarQs, ...errorQs];
   }, []);
 
-  const startExam = (type: ExamType) => {
+  const startExam = (type: ExamType, levelScope: 'all' | CefrLevelId = selectedExamCefr) => {
     const bp = EXAM_BLUEPRINTS.find((b) => b.type === type)!;
-    const shuffled = [...allBankQuestions].sort(() => Math.random() - 0.5);
+    const pool =
+      levelScope === 'all'
+        ? allBankQuestions
+        : allBankQuestions.filter((q) => q.cefrLevel === levelScope);
+    const shuffled = [...(pool.length > 0 ? pool : allBankQuestions)].sort(
+      () => Math.random() - 0.5
+    );
     setExamQuestions(shuffled.slice(0, Math.min(bp.questionCount, shuffled.length)));
     setActiveExamType(type);
+    setExamTitleOverride(levelScope === 'all' ? bp.title : `${levelScope} ${bp.title}`);
     setExamAnswers({});
     setExamResult(null);
     setExamStartedAt(Date.now());
@@ -200,7 +221,7 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
     onRecordExam(
       {
         type: activeExamType,
-        title: bp.title,
+        title: examTitleOverride || bp.title,
         score,
         total,
         percentage: pct,
@@ -222,9 +243,27 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
     });
   };
 
-  const activeBlank = FILL_IN_BLANKS[blankIdx % FILL_IN_BLANKS.length];
-  const activeForm = SENTENCE_FORMATIONS[formIdx % SENTENCE_FORMATIONS.length];
-  const activeErr = ERROR_CORRECTIONS[errIdx % ERROR_CORRECTIONS.length];
+  const filteredBlanks = useMemo(() => {
+    if (practiceLevelFilter === 'all') return FILL_IN_BLANKS;
+    const matched = FILL_IN_BLANKS.filter((i) => i.cefrLevel === practiceLevelFilter);
+    return matched.length > 0 ? matched : FILL_IN_BLANKS;
+  }, [practiceLevelFilter]);
+
+  const filteredFormations = useMemo(() => {
+    if (practiceLevelFilter === 'all') return SENTENCE_FORMATIONS;
+    const matched = SENTENCE_FORMATIONS.filter((i) => i.cefrLevel === practiceLevelFilter);
+    return matched.length > 0 ? matched : SENTENCE_FORMATIONS;
+  }, [practiceLevelFilter]);
+
+  const filteredErrors = useMemo(() => {
+    if (practiceLevelFilter === 'all') return ERROR_CORRECTIONS;
+    const matched = ERROR_CORRECTIONS.filter((i) => i.cefrLevel === practiceLevelFilter);
+    return matched.length > 0 ? matched : ERROR_CORRECTIONS;
+  }, [practiceLevelFilter]);
+
+  const activeBlank = filteredBlanks[blankIdx % filteredBlanks.length];
+  const activeForm = filteredFormations[formIdx % filteredFormations.length];
+  const activeErr = filteredErrors[errIdx % filteredErrors.length];
 
   const remainingWords = activeForm.words.filter((w) => {
     const totalInPrompt = activeForm.words.filter((x) => x === w).length;
@@ -290,12 +329,44 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
             ))}
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+              Level:
+            </span>
+            {(['all', 'A1', 'A2', 'B1', 'B2', 'C1-C2'] as const).map((lvl) => (
+              <button
+                key={lvl}
+                onClick={() => {
+                  setPracticeLevelFilter(lvl);
+                  setBlankIdx(0);
+                  setBlankInput('');
+                  setBlankChecked(false);
+                  setFormIdx(0);
+                  setPickedWords([]);
+                  setFormChecked(false);
+                  setErrIdx(0);
+                  setErrChoice(null);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                  practiceLevelFilter === lvl
+                    ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
+                }`}
+              >
+                {lvl === 'all' ? 'All Levels' : lvl}
+                {activeCefrLevel === lvl ? ' ★' : ''}
+              </button>
+            ))}
+          </div>
+
           {practiceMode === 'blanks' && (
             <div className="bg-white dark:bg-[#102342] border border-slate-200 dark:border-blue-200/15 rounded-2xl p-5 space-y-4 shadow-xs">
               <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>{activeBlank.topicTitle}</span>
+                <span>
+                  {activeBlank.cefrLevel} · {activeBlank.topicTitle}
+                </span>
                 <span className="tabular-nums">
-                  {(blankIdx % FILL_IN_BLANKS.length) + 1} / {FILL_IN_BLANKS.length}
+                  {(blankIdx % filteredBlanks.length) + 1} / {filteredBlanks.length}
                 </span>
               </div>
               <p className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
@@ -373,9 +444,11 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
           {practiceMode === 'formation' && (
             <div className="bg-white dark:bg-[#102342] border border-slate-200 dark:border-blue-200/15 rounded-2xl p-5 space-y-4 shadow-xs">
               <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>{activeForm.topicTitle}</span>
+                <span>
+                  {activeForm.cefrLevel} · {activeForm.topicTitle}
+                </span>
                 <span className="tabular-nums">
-                  {(formIdx % SENTENCE_FORMATIONS.length) + 1} / {SENTENCE_FORMATIONS.length}
+                  {(formIdx % filteredFormations.length) + 1} / {filteredFormations.length}
                 </span>
               </div>
               <p className="text-base sm:text-lg font-medium text-[#0B1F3A] dark:text-sky-100">
@@ -494,9 +567,11 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
           {practiceMode === 'correction' && (
             <div className="bg-white dark:bg-[#102342] border border-slate-200 dark:border-blue-200/15 rounded-2xl p-5 space-y-4 shadow-xs">
               <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Spot & Fix the Grammar Error · {activeErr.topicTitle}</span>
+                <span>
+                  {activeErr.cefrLevel} · Spot & Fix · {activeErr.topicTitle}
+                </span>
                 <span className="tabular-nums">
-                  {(errIdx % ERROR_CORRECTIONS.length) + 1} / {ERROR_CORRECTIONS.length}
+                  {(errIdx % filteredErrors.length) + 1} / {filteredErrors.length}
                 </span>
               </div>
 
@@ -577,6 +652,28 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
         <div className="space-y-6">
           {!activeExamType ? (
             <>
+              <div className="bg-white dark:bg-[#102342] border border-slate-200 dark:border-blue-200/15 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Exam Level Scope:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(['all', 'A1', 'A2', 'B1', 'B2', 'C1-C2'] as const).map((lvl) => (
+                    <button
+                      key={lvl}
+                      onClick={() => setSelectedExamCefr(lvl)}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                        selectedExamCefr === lvl
+                          ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#0A1931] dark:text-slate-300'
+                      }`}
+                    >
+                      {lvl === 'all' ? 'Full Course (A1–C2)' : `${lvl} Only`}
+                      {activeCefrLevel === lvl ? ' ★' : ''}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid sm:grid-cols-2 gap-4">
                 {EXAM_BLUEPRINTS.map((bp) => (
                   <div
@@ -585,7 +682,9 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between text-xs font-semibold text-[#1E3A8A] dark:text-sky-300 mb-1">
-                        <span className="capitalize">{bp.type} Exam</span>
+                        <span className="capitalize">
+                          {selectedExamCefr === 'all' ? bp.type : `${selectedExamCefr} ${bp.type}`} Exam
+                        </span>
                         <span className="tabular-nums">{bp.questionCount} Questions</span>
                       </div>
                       <h3 className="text-base font-semibold text-[#0B1F3A] dark:text-white">
@@ -596,7 +695,7 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
                       </p>
                     </div>
                     <button
-                      onClick={() => startExam(bp.type)}
+                      onClick={() => startExam(bp.type, selectedExamCefr)}
                       className="px-4 py-2.5 rounded-full bg-[#0F294D] hover:bg-[#163868] text-white dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-blue-50 text-xs font-semibold w-fit min-h-[38px]"
                     >
                       Start Exam
@@ -656,7 +755,8 @@ export const ExamsAndPracticeView: React.FC<ExamsAndPracticeViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-blue-200/15 pb-3">
                 <div>
                   <h2 className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
-                    {EXAM_BLUEPRINTS.find((b) => b.type === activeExamType)?.title}
+                    {examTitleOverride ||
+                      EXAM_BLUEPRINTS.find((b) => b.type === activeExamType)?.title}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     Answered {Object.keys(examAnswers).length} / {examQuestions.length}

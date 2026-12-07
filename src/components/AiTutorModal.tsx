@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Loader2, Send, Trash2, Volume2, X } from 'lucide-react';
+import { Bot, Loader2, Moon, Send, Sun, Trash2, Volume2, X } from 'lucide-react';
 import { TutorMessage } from '../types/learning';
 import { speakText } from '../utils/speech';
 
 interface AiTutorModalProps {
   open: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   initialPrompt?: string | null;
   onClose: () => void;
   history: TutorMessage[];
@@ -30,6 +32,8 @@ const STARTER_PROMPTS = [
 
 export const AiTutorModal: React.FC<AiTutorModalProps> = ({
   open,
+  theme,
+  onToggleTheme,
   initialPrompt,
   onClose,
   history,
@@ -50,6 +54,19 @@ export const AiTutorModal: React.FC<AiTutorModalProps> = ({
     }
   }, [open, history.length]);
 
+  const buildOfflineTutorReply = (userText: string, activeMode: string) => {
+    if (activeMode === 'recommend') {
+      return `Offline Single-HTML Study Plan:\n\n1) Apni current progress: ${contextSummary}\n2) Aaj ka step: Today's Lesson mein ja kar apne focus level ke grammar topics aur daily translation sentences complete karen.\n3) Revision: Anki SRS deck khol kar due words revise karen aur Weekly Test mein apna score check karen.\n\nNote: Live AI chat ke liye app ko server mode mein chalayen.`;
+    }
+    if (activeMode === 'grammar') {
+      return `Roman Urdu Grammar Quick Guide ("${userText}"):\n\n1) Basic Rule: Subject + Helping Verb + Main Verb + Object tarteeb yaad rakhen.\n2) Present Simple: I/You/We/They ke saath Verb 1st form, aur He/She/It ke saath Verb + s/es.\n3) Past Simple: Subject + Verb 2nd form (e.g. "I went to school yesterday").\n\nMazeed detail ke liye Grammar Academy mein mutalliqa chapter kholen.`;
+    }
+    if (activeMode === 'correction') {
+      return `Offline Check ("${userText}"):\n\nApna jumla check karne ke liye ye 3 cheezen dekhen:\n• Subject aur Verb match (is/am/are, was/were, has/have)\n• Tense ke mutabiq verb ki sahi form (V1/V2/V3)\n• Sentence ke aakhir mein full stop (.) ya question mark (?)\n\nLive AI correction server mode mein available hoti hai.`;
+    }
+    return `Main aap ka offline study guide hoon! Aap ka sawal "${userText}" note kar liya hai.\n\nAap ki current summary: ${contextSummary}\n\n• Grammar Academy mein A1 se C1–C2 tak saare 20 chapters Roman Urdu wazahat ke saath mojood hain.\n• Vocabulary Bank mein 1,500 alfaaz aur Anki SRS deck offline poori tarah kaam karte hain.`;
+  };
+
   const sendMessage = async (textToSend: string) => {
     const trimmed = textToSend.trim();
     if (!trimmed || loading) return;
@@ -66,6 +83,20 @@ export const AiTutorModal: React.FC<AiTutorModalProps> = ({
     setInput('');
     setLoading(true);
 
+    const isFileMode = typeof window !== 'undefined' && window.location.protocol === 'file:';
+    if (isFileMode) {
+      const botMsg: TutorMessage = {
+        id: `tm-${Date.now()}-a`,
+        role: 'assistant',
+        text: buildOfflineTutorReply(trimmed, mode),
+        mode,
+        timestamp: new Date().toISOString(),
+      };
+      onAppendMessages([botMsg]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch('/api/tutor/chat', {
         method: 'POST',
@@ -77,6 +108,10 @@ export const AiTutorModal: React.FC<AiTutorModalProps> = ({
           history: history.slice(-6).map((m) => ({ role: m.role, text: m.text })),
         }),
       });
+      const ctype = res.headers.get('content-type') || '';
+      if (!ctype.includes('application/json')) {
+        throw new Error('Offline static mode');
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'AI Tutor request failed.');
 
@@ -88,8 +123,15 @@ export const AiTutorModal: React.FC<AiTutorModalProps> = ({
         timestamp: new Date().toISOString(),
       };
       onAppendMessages([botMsg]);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to reach AI Tutor.');
+    } catch {
+      const botMsg: TutorMessage = {
+        id: `tm-${Date.now()}-a`,
+        role: 'assistant',
+        text: buildOfflineTutorReply(trimmed, mode),
+        mode,
+        timestamp: new Date().toISOString(),
+      };
+      onAppendMessages([botMsg]);
     } finally {
       setLoading(false);
     }
@@ -129,6 +171,41 @@ export const AiTutorModal: React.FC<AiTutorModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Theme mode"
+              className="inline-flex items-center rounded-full p-0.5 bg-slate-100 border border-slate-200 dark:bg-[#13294B] dark:border-blue-200/20 mr-1"
+            >
+              <button
+                onClick={() => {
+                  if (theme === 'dark') onToggleTheme();
+                }}
+                aria-label="White Mode"
+                className={`px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                  theme === 'light'
+                    ? 'bg-[#0F294D] text-white'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sun className="w-3 h-3" />
+                <span className="hidden sm:inline">White</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (theme === 'light') onToggleTheme();
+                }}
+                aria-label="Dark Mode"
+                className={`px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                  theme === 'dark'
+                    ? 'bg-[#FFB02E] text-[#040C18]'
+                    : 'text-slate-600 hover:text-[#0B1F3A]'
+                }`}
+              >
+                <Moon className="w-3 h-3" />
+                <span className="hidden sm:inline">Dark</span>
+              </button>
+            </div>
+
             {history.length > 0 && (
               <button
                 onClick={onClearHistory}

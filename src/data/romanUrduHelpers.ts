@@ -47,6 +47,38 @@ export const CHAPTER_ROMAN_TITLES: Record<string, { titleRoman: string; summaryR
     titleRoman: 'Shartiya Jumlay (Conditionals) aur Advanced Grammar',
     summaryRoman: 'Agar-magar walay jumlay (If I were..., If he had...) aur high-level formal English seekhen.',
   },
+  'ch-13-questions-plurals': {
+    titleRoman: 'Sawal Poochhna, Wahid/Jama aur There Is / Are',
+    summaryRoman: 'What/Where/Why/How se sawal banana, irregular jama aur There is/are seekhen.',
+  },
+  'ch-14-comparatives-superlatives': {
+    titleRoman: 'Muqabla Karna (Taller / More Useful / The Best)',
+    summaryRoman: 'Do ya zyada cheezon ka sahi muqabla aur "more better" jaisi ghaltiyon se bachao.',
+  },
+  'ch-15-countables-quantifiers': {
+    titleRoman: 'Ginni Ja Sakne Wali Cheezein (Some/Any/Much/Many)',
+    summaryRoman: 'Advice/Information jaise uncountable nouns, some/any aur imperatives seekhen.',
+  },
+  'ch-16-gerunds-infinitives': {
+    titleRoman: 'V-ing vs To V1, Used To aur Question Tags',
+    summaryRoman: 'Kahan -ing lagayen, kahan to + V1, purani aadatein (used to) aur question tags.',
+  },
+  'ch-17-phrasal-verbs-clauses': {
+    titleRoman: 'Phrasal Verbs aur Mutazaad Jumlay (Although / Despite)',
+    summaryRoman: 'Bol-chaal ke phrasal verbs aur Despite/Although ka bilkul sahi istemaal.',
+  },
+  'ch-18-subjunctive-mixed-conditionals': {
+    titleRoman: 'Khawahish (I Wish), Mixed Conditionals aur Subjunctive',
+    summaryRoman: 'Maazi ka asar aaj par, afsos/khawahish aur rasmi C1 subjunctive style.',
+  },
+  'ch-19-participles-cleft': {
+    titleRoman: 'Participle Clauses, Cleft Sentences aur C1 Connectors',
+    summaryRoman: 'Lambay jumlon ko khoobsurat aur asardaar banana aur khaas baat par zor dena.',
+  },
+  'ch-20-idioms-executive-fluency': {
+    titleRoman: 'Mahavray (Idioms), Collocations aur Native Fluency',
+    summaryRoman: 'Make/Do ki sahi jori, aam mahavray aur shaishta professional English bolna.',
+  },
 };
 
 export const LESSON_ROMAN_EXPLANATIONS: Record<string, string> = {
@@ -94,4 +126,36 @@ export const LESSON_ROMAN_EXPLANATIONS: Record<string, string> = {
     'Yaad rakhen: "If" walay hissay mein kabhi WILL ya WOULD nahi aata! Khayali mashwaray ke liye "If I were you, I would..." istemaal karen.',
   'ch12-l2':
     'Insaan ke liye WHO, cheez ke liye WHICH aur malkiyat ke liye WHOSE lagayen ("The mentor whose advice helped me").',
+  'ch13-l1':
+    'Sawal ka pakka formula: Wh-word + do/does/did/is/are + Subject + Verb. Kabhi helping verb beech mein se ghayab na karen.',
+  'ch13-l2':
+    'Ek cheez ke liye "There is", zyada ke liye "There are". Child -> children, woman -> women aur person -> people mein -s nahi lagta.',
+  'ch14-l1':
+    'Chhotay adjectives ke saath -er (faster than) aur lambay ke saath more (more helpful than) lagayen. Double comparative ("more better") ghalat hota hai.',
+  'ch14-l2':
+    'Sab se aala darjay ke liye hamesha "the" lagayen: the best, the fastest, the most important.',
+  'ch15-l1':
+    'Information, advice, news aur luggage hamesha wahid (uncountable) rehte hain — in ke saath "s" ya "a/an" nahi lagta.',
+  'ch15-l2':
+    'Saade jumlay mein SOME, manfi aur aam sawal mein ANY. Hidayat dene ke liye seedha V1 se shuru karen.',
+  'ch16-l1':
+    'Kisi bhi preposition (at, for, without, before) aur enjoy/avoid/mind ke baad hamesha V-ing lagayen.',
+  'ch16-l2':
+    'Purani aadat = used to + V1. Aadat par jana = be used to + V-ing. Question tag jumlay ke ulta hota hai.',
+  'ch17-l1':
+    'Phrasal verb ke darmiyan pronoun (it/them) aata hai: "turn it off". "Look forward to" ke baad hamesha V-ing aata hai.',
+  'ch17-l2':
+    'Although + poora jumla. Despite + noun/V-ing. Kabhi "Despite of" na likhen!',
+  'ch18-l1':
+    'Aaj ki khawahish = I wish + Past Simple. Maazi ka afsos = I wish + had + V3.',
+  'ch18-l2':
+    'Suggest, insist, vital ke baad rasmi style mein seedha V1 ya "be" lagta hai ("insisted that he be here").',
+  'ch19-l1':
+    'Having + V3 se pehle mukammal hone wala kaam batayen; comma ke baad sahi subject zaroor match karen.',
+  'ch19-l2':
+    'Khaas baat par zor dene ke liye "What matters most is..." ya "It was ... that..." istemaal karen.',
+  'ch20-l1':
+    'Hamesha "make a mistake", "do a favor", "heavy rain" aur "pay attention" jaisi sahi collocations bolen.',
+  'ch20-l2':
+    '"On the same page", "break the ice" aur "I was wondering if..." jaisi phrases bolne mein natural rawani laati hain.',
 };

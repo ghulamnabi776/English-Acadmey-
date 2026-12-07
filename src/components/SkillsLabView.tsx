@@ -11,6 +11,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { CEFR_LEVELS, CefrLevelId } from '../data/cefrLevels';
 import {
   LISTENING_EXERCISES,
   READING_PASSAGES,
@@ -29,6 +30,7 @@ import {
 
 interface SkillsLabViewProps {
   initialTab?: 'speaking' | 'listening' | 'reading' | 'writing' | 'translation';
+  activeCefrLevel?: CefrLevelId;
   onRecordSkill: (
     log: Omit<SkillLog, 'id' | 'date'>,
     mistakes?: Omit<MistakeEntry, 'id' | 'createdAt' | 'resolvedCount' | 'resolved'>[]
@@ -50,10 +52,32 @@ interface AiEvalResult {
   }>;
 }
 
-export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onRecordSkill }) => {
+function filterByCefrWithFallback<T extends { cefrLevel: CefrLevelId }>(
+  items: T[],
+  levelFilter: 'all' | CefrLevelId
+): T[] {
+  if (levelFilter === 'all') return items;
+  const exact = items.filter((i) => i.cefrLevel === levelFilter);
+  if (exact.length > 0) return exact;
+  const band: CefrLevelId[] =
+    levelFilter === 'A1' || levelFilter === 'A2'
+      ? ['A1', 'A2']
+      : levelFilter === 'B1' || levelFilter === 'B2'
+      ? ['B1', 'B2']
+      : ['C1-C2', 'B2'];
+  const bandMatches = items.filter((i) => band.includes(i.cefrLevel));
+  return bandMatches.length > 0 ? bandMatches : items;
+}
+
+export const SkillsLabView: React.FC<SkillsLabViewProps> = ({
+  initialTab,
+  activeCefrLevel,
+  onRecordSkill,
+}) => {
   const [skillTab, setSkillTab] = useState<
     'speaking' | 'listening' | 'reading' | 'writing' | 'translation'
   >(initialTab || 'speaking');
+  const [levelFilter, setLevelFilter] = useState<'all' | CefrLevelId>('all');
 
   useEffect(() => {
     if (initialTab) setSkillTab(initialTab);
@@ -84,11 +108,70 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
   const [evalError, setEvalError] = useState<string | null>(null);
   const [evalResult, setEvalResult] = useState<AiEvalResult | null>(null);
 
-  const activeDrill = SPEAKING_DRILLS[drillIdx % SPEAKING_DRILLS.length];
-  const activeListen = LISTENING_EXERCISES[listenIdx % LISTENING_EXERCISES.length];
-  const activeRead = READING_PASSAGES[readIdx % READING_PASSAGES.length];
-  const activeWrite = WRITING_PROMPTS[writeIdx % WRITING_PROMPTS.length];
-  const activeTrans = TRANSLATION_EXERCISES[transIdx % TRANSLATION_EXERCISES.length];
+  const filteredDrills = filterByCefrWithFallback(SPEAKING_DRILLS, levelFilter);
+  const filteredListen = filterByCefrWithFallback(LISTENING_EXERCISES, levelFilter);
+  const filteredRead = filterByCefrWithFallback(READING_PASSAGES, levelFilter);
+  const filteredWrite = filterByCefrWithFallback(WRITING_PROMPTS, levelFilter);
+  const filteredTrans = filterByCefrWithFallback(TRANSLATION_EXERCISES, levelFilter);
+
+  const activeDrill = filteredDrills[drillIdx % filteredDrills.length];
+  const activeListen = filteredListen[listenIdx % filteredListen.length];
+  const activeRead = filteredRead[readIdx % filteredRead.length];
+  const activeWrite = filteredWrite[writeIdx % filteredWrite.length];
+  const activeTrans = filteredTrans[transIdx % filteredTrans.length];
+
+  const buildOfflineEval = (
+    promptText: string,
+    userAnswer: string,
+    referenceAnswer: string | undefined
+  ): AiEvalResult => {
+    const cleanUser = userAnswer.trim().toLowerCase().replace(/[^\w\s]/g, '');
+    const cleanRef = (referenceAnswer || '').trim().toLowerCase().replace(/[^\w\s]/g, '');
+    if (cleanRef) {
+      const refWords = cleanRef.split(/\s+/).filter(Boolean);
+      const userWords = cleanUser.split(/\s+/).filter(Boolean);
+      const matched = refWords.filter((w) => userWords.includes(w)).length;
+      const ratio = refWords.length > 0 ? matched / refWords.length : 0;
+      const score = Math.min(100, Math.max(25, Math.round(ratio * 100)));
+      const isCorrect = score >= 75;
+      return {
+        score,
+        isCorrect,
+        correctedText: referenceAnswer || userAnswer,
+        feedbackEnglish: isCorrect
+          ? 'Great match! Your answer closely matches the target sentence.'
+          : 'Offline check compared your words against the target answer.',
+        feedbackUrdu: isCorrect
+          ? 'Shabash! Aap ka jawab target English sentence se bohat qareeb aur durust hai.'
+          : 'Aap ke jawab mein kuch alfaaz ya tense tabdeel hain. Upar diye gaye sahi jawab se mila kar dobara likhen.',
+        mistakes: isCorrect
+          ? []
+          : [
+              {
+                question: promptText,
+                userAnswer,
+                correctAnswer: referenceAnswer || userAnswer,
+                explanation: 'Compare word order and tense with the reference sentence.',
+                explanationUrdu: 'Alfaaz ki tarteeb aur verb ki form sahi English jumle se milayen.',
+              },
+            ],
+      };
+    }
+
+    const words = cleanUser.split(/\s+/).filter(Boolean);
+    const score = words.length >= 12 ? 84 : words.length >= 6 ? 76 : 62;
+    return {
+      score,
+      isCorrect: score >= 75,
+      correctedText: userAnswer.trim(),
+      feedbackEnglish: 'Offline check completed based on sentence length and structure.',
+      feedbackUrdu:
+        words.length >= 8
+          ? 'Acha! Aap ne mukammal jumla likha. Spelling aur punctuation check kar len.'
+          : 'Thoda aur lamba aur wazeh jumla likhne ki koshish karen.',
+      mistakes: [],
+    };
+  };
 
   const runAiEvaluate = async (
     taskType: 'writing' | 'translation' | 'speaking',
@@ -101,16 +184,10 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
     setEvalLoading(true);
     setEvalError(null);
     setEvalResult(null);
-    try {
-      const res = await fetch('/api/tutor/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskType, promptText, userAnswer, referenceAnswer }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Evaluation failed.');
-      setEvalResult(data as AiEvalResult);
+    const isFileMode = typeof window !== 'undefined' && window.location.protocol === 'file:';
 
+    const applyResult = (data: AiEvalResult) => {
+      setEvalResult(data);
       const mistakesToLog =
         Array.isArray(data.mistakes) && data.mistakes.length > 0
           ? data.mistakes.map((m: NonNullable<AiEvalResult['mistakes']>[number]) => ({
@@ -133,8 +210,30 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
         },
         mistakesToLog
       );
-    } catch (err: unknown) {
-      setEvalError(err instanceof Error ? err.message : 'Unable to evaluate right now.');
+    };
+
+    if (isFileMode) {
+      applyResult(buildOfflineEval(promptText, userAnswer, referenceAnswer));
+      setEvalLoading(false);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/tutor/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskType, promptText, userAnswer, referenceAnswer }),
+      });
+      const ctype = res.headers.get('content-type') || '';
+      if (!ctype.includes('application/json')) {
+        applyResult(buildOfflineEval(promptText, userAnswer, referenceAnswer));
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Evaluation failed.');
+      applyResult(data as AiEvalResult);
+    } catch {
+      applyResult(buildOfflineEval(promptText, userAnswer, referenceAnswer));
     } finally {
       setEvalLoading(false);
     }
@@ -233,15 +332,60 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
         })}
       </div>
 
+      {/* CEFR Level Filter Strip */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+          Level:
+        </span>
+        <button
+          onClick={() => {
+            setLevelFilter('all');
+            setDrillIdx(0);
+            setListenIdx(0);
+            setReadIdx(0);
+            setWriteIdx(0);
+            setTransIdx(0);
+          }}
+          className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+            levelFilter === 'all'
+              ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+              : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
+          }`}
+        >
+          All Levels
+        </button>
+        {CEFR_LEVELS.map((lvl) => (
+          <button
+            key={lvl.id}
+            onClick={() => {
+              setLevelFilter(lvl.id);
+              setDrillIdx(0);
+              setListenIdx(0);
+              setReadIdx(0);
+              setWriteIdx(0);
+              setTransIdx(0);
+            }}
+            className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+              levelFilter === lvl.id
+                ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124]'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
+            }`}
+          >
+            {lvl.id}
+            {activeCefrLevel === lvl.id ? ' ★' : ''}
+          </button>
+        ))}
+      </div>
+
       {/* 1. SPEAKING & PRONUNCIATION */}
       {skillTab === 'speaking' && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-[#1E3A8A] dark:text-sky-300 font-semibold">
-              {activeDrill.level} · {activeDrill.category}
+              {activeDrill.cefrLevel} · {activeDrill.level} · {activeDrill.category}
             </span>
             <div className="flex gap-1.5">
-              {SPEAKING_DRILLS.map((d, i) => (
+              {filteredDrills.map((d, i) => (
                 <button
                   key={d.id}
                   onClick={() => {
@@ -250,7 +394,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
                     setEvalResult(null);
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    i === drillIdx
+                    i === drillIdx % filteredDrills.length
                       ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124] font-semibold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
                   }`}
@@ -394,7 +538,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-[#1E3A8A] dark:text-sky-300">
-                {activeListen.level} Listening
+                {activeListen.cefrLevel} · {activeListen.level} Listening
               </span>
               <h2 className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
                 {activeListen.title}
@@ -402,7 +546,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
               <p className="text-sm text-[#1E3A8A] dark:text-sky-200">{activeListen.titleUrdu}</p>
             </div>
             <div className="flex gap-1.5">
-              {LISTENING_EXERCISES.map((l, i) => (
+              {filteredListen.map((l, i) => (
                 <button
                   key={l.id}
                   onClick={() => {
@@ -413,7 +557,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
                     stopSpeaking();
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium ${
-                    i === listenIdx
+                    i === listenIdx % filteredListen.length
                       ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124] font-semibold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
                   }`}
@@ -548,7 +692,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-[#1E3A8A] dark:text-sky-300">
-                {activeRead.level} Reading
+                {activeRead.cefrLevel} · {activeRead.level} Reading
               </span>
               <h2 className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
                 {activeRead.title}
@@ -556,7 +700,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
               <p className="text-sm text-[#1E3A8A] dark:text-sky-200">{activeRead.titleUrdu}</p>
             </div>
             <div className="flex gap-1.5">
-              {READING_PASSAGES.map((r, i) => (
+              {filteredRead.map((r, i) => (
                 <button
                   key={r.id}
                   onClick={() => {
@@ -565,7 +709,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
                     setReadSubmitted(false);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium ${
-                    i === readIdx
+                    i === readIdx % filteredRead.length
                       ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124] font-semibold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
                   }`}
@@ -683,14 +827,14 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-[#1E3A8A] dark:text-sky-300">
-                {activeWrite.level} Writing
+                {activeWrite.cefrLevel} · {activeWrite.level} Writing
               </span>
               <h2 className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
                 {activeWrite.title}
               </h2>
             </div>
             <div className="flex gap-1.5">
-              {WRITING_PROMPTS.map((w, i) => (
+              {filteredWrite.map((w, i) => (
                 <button
                   key={w.id}
                   onClick={() => {
@@ -699,7 +843,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
                     setEvalResult(null);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium ${
-                    i === writeIdx
+                    i === writeIdx % filteredWrite.length
                       ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124] font-semibold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
                   }`}
@@ -769,14 +913,14 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-[#1E3A8A] dark:text-sky-300">
-                {activeTrans.level} · {activeTrans.topicTitle}
+                {activeTrans.cefrLevel} · {activeTrans.level} · {activeTrans.topicTitle}
               </span>
               <h2 className="text-lg font-semibold text-[#0B1F3A] dark:text-white">
                 Urdu → English Translation
               </h2>
             </div>
             <div className="flex gap-1.5">
-              {TRANSLATION_EXERCISES.map((tr, i) => (
+              {filteredTrans.map((tr, i) => (
                 <button
                   key={tr.id}
                   onClick={() => {
@@ -785,7 +929,7 @@ export const SkillsLabView: React.FC<SkillsLabViewProps> = ({ initialTab, onReco
                     setEvalResult(null);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium ${
-                    i === transIdx
+                    i === transIdx % filteredTrans.length
                       ? 'bg-[#0F294D] text-white dark:bg-sky-400 dark:text-[#061124] font-semibold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300'
                   }`}

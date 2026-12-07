@@ -49,8 +49,12 @@ export const DEFAULT_ANKI_SETTINGS: AnkiSettings = {
 };
 
 export function computeFocusCefrLevel(
-  chapters: Record<string, ChapterMemoryRecord>
+  chapters: Record<string, ChapterMemoryRecord>,
+  preferredLevel?: CefrLevelId | 'auto'
 ): CefrLevelId {
+  if (preferredLevel && preferredLevel !== 'auto') {
+    return preferredLevel;
+  }
   for (const lvl of CEFR_LEVELS) {
     const lessonsInLevel = ALL_ORDERED_LESSONS.filter((l) => l.cefrLevel === lvl.id);
     const hasPending = lessonsInLevel.some((item) => {
@@ -59,21 +63,30 @@ export function computeFocusCefrLevel(
     });
     if (hasPending) return lvl.id;
   }
-  return 'A1';
+  return 'C1-C2';
 }
 
 export function computeNextDailyLessonIds(
   chapters: Record<string, ChapterMemoryRecord>,
-  count = 2
+  count = 2,
+  preferredLevel?: CefrLevelId | 'auto'
 ): string[] {
-  const focusLevel = computeFocusCefrLevel(chapters);
-  const uncompletedInFocus = ALL_ORDERED_LESSONS.filter((item) => {
-    if (item.cefrLevel !== focusLevel) return false;
+  const focusLevel = computeFocusCefrLevel(chapters, preferredLevel);
+  const lessonsInFocus = ALL_ORDERED_LESSONS.filter((item) => item.cefrLevel === focusLevel);
+  const uncompletedInFocus = lessonsInFocus.filter((item) => {
     const rec = chapters[item.chapterId];
     return !rec || !rec.lessonsCompleted.includes(item.lessonId);
   });
   if (uncompletedInFocus.length > 0) {
     return uncompletedInFocus.slice(0, count).map((i) => i.lessonId);
+  }
+
+  // If the user explicitly picked a completed level, return its lowest-mastery lessons for revision
+  if (preferredLevel && preferredLevel !== 'auto' && lessonsInFocus.length > 0) {
+    return [...lessonsInFocus]
+      .sort((a, b) => (chapters[a.chapterId]?.masteryPct ?? 0) - (chapters[b.chapterId]?.masteryPct ?? 0))
+      .slice(0, count)
+      .map((i) => i.lessonId);
   }
 
   const anyUncompleted = ALL_ORDERED_LESSONS.filter((item) => {
@@ -129,14 +142,15 @@ export function buildDailyLessonState(
   chapters: Record<string, ChapterMemoryRecord>,
   vocab: Record<string, VocabProgressRecord>,
   dailyNewLimit = 20,
-  customDictionary: DictionaryWord[] = []
+  customDictionary: DictionaryWord[] = [],
+  preferredLevel?: CefrLevelId | 'auto'
 ): TodaysLessonState {
   const today = getTodayKey();
-  const focusLevel = computeFocusCefrLevel(chapters);
+  const focusLevel = computeFocusCefrLevel(chapters, preferredLevel);
   return {
     date: today,
     focusLevel,
-    assignedLessonIds: computeNextDailyLessonIds(chapters, 2),
+    assignedLessonIds: computeNextDailyLessonIds(chapters, 2, preferredLevel),
     tickedLessonIds: [],
     assignedVocabIds: computeNextDailyVocabIds(vocab, focusLevel, dailyNewLimit, customDictionary),
     tickedTranslationIds: [],
@@ -149,15 +163,17 @@ export function normalizeDailyAndWeeklyState(raw: StudentProgressState): Student
   const chapters = raw.chapters || {};
   const vocab = raw.vocab || {};
   const dailyNewLimit = raw.ankiSettings?.dailyNewLimit || DEFAULT_ANKI_SETTINGS.dailyNewLimit;
+  const preferredLevel = raw.profile?.selectedCefrLevel || 'auto';
   const existingToday = raw.todaysLesson;
-  const focusLevel = computeFocusCefrLevel(chapters);
+  const focusLevel = computeFocusCefrLevel(chapters, preferredLevel);
 
   let todaysLesson: TodaysLessonState;
   if (
     existingToday &&
     existingToday.date === today &&
     Array.isArray(existingToday.assignedLessonIds) &&
-    existingToday.assignedLessonIds.length > 0
+    existingToday.assignedLessonIds.length > 0 &&
+    (preferredLevel === 'auto' || existingToday.focusLevel === focusLevel)
   ) {
     const assignedVocabIds =
       Array.isArray(existingToday.assignedVocabIds) && existingToday.assignedVocabIds.length > 0
@@ -175,7 +191,8 @@ export function normalizeDailyAndWeeklyState(raw: StudentProgressState): Student
       chapters,
       vocab,
       dailyNewLimit,
-      raw.customDictionary || []
+      raw.customDictionary || [],
+      preferredLevel
     );
   }
 
@@ -201,6 +218,7 @@ export function createEmptyState(): StudentProgressState {
     profile: {
       name: 'Learner',
       dailyTargetMinutes: 30,
+      selectedCefrLevel: 'auto',
       createdAt: new Date().toISOString(),
     },
     studyDays: {},
@@ -262,24 +280,29 @@ export function useLearningStore() {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  // Initial load from Express persistent backend with localStorage fallback
+  // Initial load from Express persistent backend with localStorage fallback (offline-safe for single HTML)
   useEffect(() => {
     let cancelled = false;
+    const isFileMode = typeof window !== 'undefined' && window.location.protocol === 'file:';
+
     async function load() {
-      try {
-        const res = await fetch('/api/state');
-        if (res.ok) {
-          const data = (await res.json()) as StudentProgressState;
-          if (!cancelled && data && data.profile) {
-            const normalized = normalizeDailyAndWeeklyState({ ...createEmptyState(), ...data });
-            setState(normalized);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-            setLoaded(true);
-            return;
+      if (!isFileMode) {
+        try {
+          const res = await fetch('/api/state');
+          const ctype = res.headers.get('content-type') || '';
+          if (res.ok && ctype.includes('application/json')) {
+            const data = (await res.json()) as StudentProgressState;
+            if (!cancelled && data && data.profile) {
+              const normalized = normalizeDailyAndWeeklyState({ ...createEmptyState(), ...data });
+              setState(normalized);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+              setLoaded(true);
+              return;
+            }
           }
+        } catch {
+          // Fallback to localStorage if server offline
         }
-      } catch {
-        // Fallback to localStorage if server offline
       }
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -302,8 +325,10 @@ export function useLearningStore() {
   }, []);
 
   const persistNow = useCallback(async (next: StudentProgressState) => {
+    const isFileMode = typeof window !== 'undefined' && window.location.protocol === 'file:';
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      if (isFileMode) return;
       setSaving(true);
       await fetch('/api/state', {
         method: 'PUT',
@@ -357,7 +382,8 @@ export function useLearningStore() {
               prev.chapters || {},
               prev.vocab || {},
               prev.ankiSettings?.dailyNewLimit || DEFAULT_ANKI_SETTINGS.dailyNewLimit,
-              prev.customDictionary || []
+              prev.customDictionary || [],
+              prev.profile?.selectedCefrLevel || 'auto'
             )
           : prev.todaysLesson;
         const next: StudentProgressState = {
@@ -410,6 +436,28 @@ export function useLearningStore() {
         ...prev,
         profile: { ...prev.profile, ...patch },
       }));
+    },
+    [updateState]
+  );
+
+  const setStudyLevel = useCallback(
+    (level: CefrLevelId | 'auto') => {
+      updateState((prev) => {
+        const dailyNewLimit =
+          prev.ankiSettings?.dailyNewLimit || DEFAULT_ANKI_SETTINGS.dailyNewLimit;
+        const rebuiltToday = buildDailyLessonState(
+          prev.chapters || {},
+          prev.vocab || {},
+          dailyNewLimit,
+          prev.customDictionary || [],
+          level
+        );
+        return {
+          ...prev,
+          profile: { ...prev.profile, selectedCefrLevel: level },
+          todaysLesson: rebuiltToday,
+        };
+      });
     },
     [updateState]
   );
@@ -1280,6 +1328,7 @@ export function useLearningStore() {
     const fresh = createEmptyState();
     setState(fresh);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    if (typeof window !== 'undefined' && window.location.protocol === 'file:') return;
     try {
       await fetch('/api/state/reset', { method: 'POST' });
     } catch {
@@ -1416,24 +1465,19 @@ export function useLearningStore() {
         ? Math.round(state.exams.reduce((a, b) => a + b.percentage, 0) / state.exams.length)
         : null;
 
-    // Current Real Level
+    // Current Real Level (across 20 full-course chapters)
     let currentLevel = 'Zero Foundation (A0)';
-    if (masteredChaptersCount >= 10 && learnedVocabCount >= 20 && (avgExamScore ?? 0) >= 80) {
+    if (masteredChaptersCount >= 16 && learnedVocabCount >= 30 && (avgExamScore ?? 0) >= 80) {
       currentLevel = 'Hero Fluency (C1-C2)';
-    } else if (completedChaptersCount >= 8) {
+    } else if (completedChaptersCount >= 12) {
       currentLevel = 'Upper-Intermediate (B2)';
-    } else if (completedChaptersCount >= 5) {
+    } else if (completedChaptersCount >= 8) {
       currentLevel = 'Intermediate (B1)';
-    } else if (completedChaptersCount >= 2 || learnedVocabCount >= 5) {
-      currentLevel = 'Beginner (A1-A2)';
+    } else if (completedChaptersCount >= 4) {
+      currentLevel = 'Elementary (A2)';
+    } else if (completedChaptersCount >= 1 || learnedVocabCount >= 5) {
+      currentLevel = 'Beginner (A1)';
     }
-
-    // Recommended Next Chapter
-    const recommendedChapter =
-      dueChapters[0]?.chapter ||
-      chapterRecords.find((c) => c.record.status === 'Learning')?.chapter ||
-      chapterRecords.find((c) => c.record.status === 'Not Started')?.chapter ||
-      GRAMMAR_CHAPTERS[0];
 
     // CEFR A1 -> C1-C2 Level Progress
     const cefrProgress = CEFR_LEVELS.map((lvl) => {
@@ -1465,8 +1509,26 @@ export function useLearningStore() {
       };
     });
 
-    const activeCefrLevel =
+    const selectedStudyLevel = state.profile?.selectedCefrLevel || 'auto';
+    const autoCefrLevel =
       cefrProgress.find((lvl) => lvl.percentage < 100) || cefrProgress[cefrProgress.length - 1];
+    const activeCefrLevel =
+      selectedStudyLevel !== 'auto'
+        ? cefrProgress.find((lvl) => lvl.id === selectedStudyLevel) || autoCefrLevel
+        : autoCefrLevel;
+
+    // Recommended Next Chapter prioritizes active CEFR level
+    const activeLevelChapters = chapterRecords.filter((c) =>
+      activeCefrLevel.chapterIds.includes(c.chapter.id)
+    );
+    const recommendedChapter =
+      dueChapters.find((c) => activeCefrLevel.chapterIds.includes(c.chapter.id))?.chapter ||
+      activeLevelChapters.find((c) => c.record.status === 'Learning')?.chapter ||
+      activeLevelChapters.find((c) => c.record.status === 'Not Started')?.chapter ||
+      dueChapters[0]?.chapter ||
+      chapterRecords.find((c) => c.record.status === 'Learning')?.chapter ||
+      chapterRecords.find((c) => c.record.status === 'Not Started')?.chapter ||
+      GRAMMAR_CHAPTERS[0];
 
     // Weekly Study & Alert Status (Every 7 days or when weekly cycle ends)
     const weeklyData = state.weeklyStudy || {
@@ -1487,11 +1549,13 @@ export function useLearningStore() {
       !testedToday &&
       (daysSinceCycleStart >= 7 || (isSunday && weeklyData.studiedLessonIds.length > 0));
 
-    // Today's Lesson State (guaranteed current date & balanced A1-first sections)
+    // Today's Lesson State (follows selectedStudyLevel or auto A1->C1-C2 progression)
     const dailyNewLimit = state.ankiSettings?.dailyNewLimit || DEFAULT_ANKI_SETTINGS.dailyNewLimit;
-    const focusLevel = computeFocusCefrLevel(state.chapters || {});
+    const focusLevel = computeFocusCefrLevel(state.chapters || {}, selectedStudyLevel);
     const todaysLesson: TodaysLessonState =
-      state.todaysLesson?.date === today && state.todaysLesson.assignedLessonIds.length > 0
+      state.todaysLesson?.date === today &&
+      state.todaysLesson.assignedLessonIds.length > 0 &&
+      (selectedStudyLevel === 'auto' || state.todaysLesson.focusLevel === focusLevel)
         ? {
             ...state.todaysLesson,
             focusLevel: state.todaysLesson.focusLevel || focusLevel,
@@ -1511,7 +1575,8 @@ export function useLearningStore() {
             state.chapters || {},
             state.vocab || {},
             dailyNewLimit,
-            state.customDictionary || []
+            state.customDictionary || [],
+            selectedStudyLevel
           );
 
     const assignedVocabIds = todaysLesson.assignedVocabIds || [];
@@ -1591,6 +1656,7 @@ export function useLearningStore() {
       allVocab,
       cefrProgress,
       activeCefrLevel,
+      selectedStudyLevel,
       todaysLesson,
       todaysPlan: {
         focusLevel: todaysLesson.focusLevel || focusLevel,
@@ -1623,6 +1689,7 @@ export function useLearningStore() {
     analytics,
     canUndoAnki: ankiUndoStack.length > 0,
     updateProfile,
+    setStudyLevel,
     completeGrammarLesson,
     recordChapterTest,
     recordVocabReview,

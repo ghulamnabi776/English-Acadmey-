@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AiTutorModal } from './components/AiTutorModal';
 import { AnkiFullPageView } from './components/AnkiFullPageView';
 import { ExamsAndPracticeView } from './components/ExamsAndPracticeView';
@@ -23,6 +24,7 @@ export default function App() {
     analytics,
     canUndoAnki,
     updateProfile,
+    setStudyLevel,
     completeGrammarLesson,
     recordChapterTest,
     recordVocabReview,
@@ -182,34 +184,54 @@ export default function App() {
 
   return (
     <>
-      {activeSection === 'hub' ? (
-        <DnaStudyHub
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          state={state}
-          todaysLesson={analytics.todaysLesson}
-          cefrProgress={analytics.cefrProgress}
-          activeCefrLevel={analytics.activeCefrLevel}
-          weeklyStatus={analytics.weeklyStatus}
-          totalHours={analytics.totalHours}
-          completedChaptersCount={analytics.completedChaptersCount}
-          totalChaptersCount={GRAMMAR_CHAPTERS.length}
-          learnedVocabCount={analytics.learnedVocabCount}
-          dueChaptersCount={analytics.dueChapters.length}
-          dueVocabCount={analytics.dueVocab.length}
-          activeMistakesCount={analytics.activeMistakes.length}
-          streak={analytics.streak}
-          todaysPlanMeta={{
-            focusLevel: analytics.todaysPlan.focusLevel,
-            newVocabCount: analytics.todaysPlan.todayNewWords.length,
-            pendingReviewsCount: analytics.todaysPlan.pendingDueReviews.length,
-            translationsCount: analytics.todaysPlan.todayTranslations.length,
-            practicesCount: analytics.todaysPlan.todayPractices.length,
-          }}
-          onNavigateDestination={handleNavigateDestination}
-        />
-      ) : (
-        <SpatialLayout
+      <AnimatePresence mode="wait" initial={false}>
+        {activeSection === 'hub' ? (
+          <motion.div
+            key="dna-hub-shell"
+            initial={{ opacity: 0, scale: 1.015 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.985 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="will-change-transform"
+          >
+            <DnaStudyHub
+              theme={theme}
+              onToggleTheme={handleToggleTheme}
+              state={state}
+              todaysLesson={analytics.todaysLesson}
+              cefrProgress={analytics.cefrProgress}
+              activeCefrLevel={analytics.activeCefrLevel}
+              weeklyStatus={analytics.weeklyStatus}
+              totalHours={analytics.totalHours}
+              completedChaptersCount={analytics.completedChaptersCount}
+              totalChaptersCount={GRAMMAR_CHAPTERS.length}
+              learnedVocabCount={analytics.learnedVocabCount}
+              dueChaptersCount={analytics.dueChapters.length}
+              dueVocabCount={analytics.dueVocab.length}
+              activeMistakesCount={analytics.activeMistakes.length}
+              streak={analytics.streak}
+              todaysPlanMeta={{
+                focusLevel: analytics.todaysPlan.focusLevel,
+                newVocabCount: analytics.todaysPlan.todayNewWords.length,
+                pendingReviewsCount: analytics.todaysPlan.pendingDueReviews.length,
+                translationsCount: analytics.todaysPlan.todayTranslations.length,
+                practicesCount: analytics.todaysPlan.todayPractices.length,
+              }}
+              selectedStudyLevel={analytics.selectedStudyLevel}
+              onSelectStudyLevel={setStudyLevel}
+              onNavigateDestination={handleNavigateDestination}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="spatial-workspace-shell"
+            initial={{ opacity: 0, scale: 0.985, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.99, y: 6 }}
+            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+            className="will-change-transform"
+          >
+            <SpatialLayout
           theme={theme}
           onToggleTheme={handleToggleTheme}
           activeSection={activeSection}
@@ -241,6 +263,9 @@ export default function App() {
           activeMistakesCount={analytics.activeMistakes.length}
           weakTopics={analytics.weakTopics}
           cefrProgress={analytics.cefrProgress}
+          selectedStudyLevel={analytics.selectedStudyLevel}
+          activeCefrId={analytics.activeCefrLevel.id}
+          onSelectStudyLevel={setStudyLevel}
           isWeeklyTestDue={analytics.weeklyStatus.isWeeklyTestDue}
           daysUntilWeeklyTest={analytics.weeklyStatus.daysUntilWeeklyTest}
           todayLessonDone={analytics.todaysLesson.tickedLessonIds.length}
@@ -254,6 +279,9 @@ export default function App() {
                 analytics.cefrProgress.find((c) => c.id === analytics.todaysPlan.focusLevel)
                   ?.percentage ?? 0
               }
+              selectedStudyLevel={analytics.selectedStudyLevel}
+              cefrProgress={analytics.cefrProgress}
+              onSelectStudyLevel={setStudyLevel}
               todayNewWords={analytics.todaysPlan.todayNewWords}
               pendingDueReviews={analytics.todaysPlan.pendingDueReviews}
               reviewedDueTodayWords={analytics.todaysPlan.reviewedDueTodayWords}
@@ -304,6 +332,7 @@ export default function App() {
           {activeSection === 'vocabulary' && (
             <VocabularyView
               initialTab={vocabInitialTab}
+              activeCefrLevel={analytics.activeCefrLevel.id}
               vocabMap={state.vocab}
               customDictionary={state.customDictionary}
               ankiSettings={ankiSettings}
@@ -320,12 +349,17 @@ export default function App() {
           )}
 
           {activeSection === 'skills' && (
-            <SkillsLabView initialTab={skillsInitialTab} onRecordSkill={recordSkillLog} />
+            <SkillsLabView
+              initialTab={skillsInitialTab}
+              activeCefrLevel={analytics.activeCefrLevel.id}
+              onRecordSkill={recordSkillLog}
+            />
           )}
 
           {activeSection === 'exams' && (
             <ExamsAndPracticeView
               initialTab={examsInitialTab}
+              activeCefrLevel={analytics.activeCefrLevel.id}
               mistakes={state.mistakes}
               exams={state.exams}
               onLogMistakes={logMistakes}
@@ -354,11 +388,15 @@ export default function App() {
               onResetProgress={() => void resetAllProgress()}
             />
           )}
-        </SpatialLayout>
-      )}
+            </SpatialLayout>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnkiFullPageView
         open={ankiFullScreenOpen}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         allWords={analytics.allVocab}
         vocabMap={state.vocab}
         ankiSettings={ankiSettings}
@@ -380,6 +418,8 @@ export default function App() {
 
       <AiTutorModal
         open={tutorOpen}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         initialPrompt={tutorInitialPrompt}
         onClose={() => setTutorOpen(false)}
         history={state.tutorHistory}

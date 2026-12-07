@@ -5,8 +5,10 @@ import {
   EyeOff,
   Heart,
   Layers,
+  Moon,
   RotateCcw,
   Settings2,
+  Sun,
   Timer,
   Undo2,
   Volume2,
@@ -25,6 +27,8 @@ import { speakText } from '../utils/speech';
 
 interface AnkiFullPageViewProps {
   open: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   allWords: DictionaryWord[];
   vocabMap: Record<string, VocabProgressRecord>;
   ankiSettings: AnkiSettings;
@@ -77,6 +81,8 @@ function previewAnkiIntervals(
 
 export const AnkiFullPageView: React.FC<AnkiFullPageViewProps> = ({
   open,
+  theme,
+  onToggleTheme,
   allWords,
   vocabMap,
   ankiSettings,
@@ -331,6 +337,41 @@ export const AnkiFullPageView: React.FC<AnkiFullPageViewProps> = ({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            role="group"
+            aria-label="Theme mode"
+            className="inline-flex items-center rounded-full p-0.5 bg-slate-100 border border-slate-200 dark:bg-[#13294B] dark:border-blue-200/20 shrink-0 min-h-[36px]"
+          >
+            <button
+              onClick={() => {
+                if (theme === 'dark') onToggleTheme();
+              }}
+              aria-label="Switch to White Mode"
+              className={`px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                theme === 'light'
+                  ? 'bg-[#0F294D] text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sun className="w-3 h-3" />
+              <span className="hidden sm:inline">White</span>
+            </button>
+            <button
+              onClick={() => {
+                if (theme === 'light') onToggleTheme();
+              }}
+              aria-label="Switch to Dark Mode"
+              className={`px-2 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                theme === 'dark'
+                  ? 'bg-[#FFB02E] text-[#040C18]'
+                  : 'text-slate-600 hover:text-[#0B1F3A]'
+              }`}
+            >
+              <Moon className="w-3 h-3" />
+              <span className="hidden sm:inline">Dark</span>
+            </button>
+          </div>
+
           {ankiSettings.showTimer && (
             <span className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-slate-100 text-[#0B1F3A] dark:bg-[#13294B] dark:text-sky-200 text-xs font-medium tabular-nums">
               <Timer className="w-3.5 h-3.5" />

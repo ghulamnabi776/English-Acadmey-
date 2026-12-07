@@ -1,5 +1,8 @@
+import type { CefrLevelId } from './cefrLevels';
+
 export interface FillBlankItem {
   id: string;
+  cefrLevel: CefrLevelId;
   topicId: string;
   topicTitle: string;
   sentence: string; // Use ___ for blank
@@ -11,6 +14,7 @@ export interface FillBlankItem {
 
 export interface SentenceFormationItem {
   id: string;
+  cefrLevel: CefrLevelId;
   topicId: string;
   topicTitle: string;
   urduPrompt: string; // Stored in Roman Urdu
@@ -22,6 +26,7 @@ export interface SentenceFormationItem {
 
 export interface ErrorCorrectionItem {
   id: string;
+  cefrLevel: CefrLevelId;
   topicId: string;
   topicTitle: string;
   faultySentence: string;
@@ -33,6 +38,7 @@ export interface ErrorCorrectionItem {
 
 export interface TranslationItem {
   id: string;
+  cefrLevel: CefrLevelId;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   topicTitle: string;
   urduSentence: string; // Roman Urdu prompt
@@ -43,6 +49,7 @@ export interface TranslationItem {
 
 export interface ListeningExercise {
   id: string;
+  cefrLevel: CefrLevelId;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   title: string;
   titleUrdu: string;
@@ -59,6 +66,7 @@ export interface ListeningExercise {
 
 export interface ReadingPassage {
   id: string;
+  cefrLevel: CefrLevelId;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   title: string;
   titleUrdu: string;
@@ -76,6 +84,7 @@ export interface ReadingPassage {
 
 export interface WritingPrompt {
   id: string;
+  cefrLevel: CefrLevelId;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   title: string;
   prompt: string;
@@ -86,6 +95,7 @@ export interface WritingPrompt {
 
 export interface SpeakingDrill {
   id: string;
+  cefrLevel: CefrLevelId;
   level: 'Beginner' | 'Intermediate' | 'Advanced';
   category: 'Pronunciation' | 'Conversation' | 'Fluency';
   title: string;
@@ -98,6 +108,7 @@ export interface SpeakingDrill {
 export const FILL_IN_BLANKS: FillBlankItem[] = [
   {
     id: 'fb-1',
+    cefrLevel: 'A1',
     topicId: 'ch-1-sentence-structure',
     topicTitle: 'Sentence Structure & Be-Verbs',
     sentence: 'My parents ___ very proud of my daily progress.',
@@ -108,6 +119,7 @@ export const FILL_IN_BLANKS: FillBlankItem[] = [
   },
   {
     id: 'fb-2',
+    cefrLevel: 'A1',
     topicId: 'ch-2-articles',
     topicTitle: 'Articles (A, An, The)',
     sentence: 'She waited for ___ hour outside the library.',
@@ -118,6 +130,7 @@ export const FILL_IN_BLANKS: FillBlankItem[] = [
   },
   {
     id: 'fb-3',
+    cefrLevel: 'A2',
     topicId: 'ch-5-prepositions',
     topicTitle: 'Prepositions',
     sentence: 'Our weekly mock test begins ___ 10:00 AM.',
@@ -128,6 +141,7 @@ export const FILL_IN_BLANKS: FillBlankItem[] = [
   },
   {
     id: 'fb-4',
+    cefrLevel: 'A2',
     topicId: 'ch-6-simple-tenses',
     topicTitle: 'Present & Past Simple Tenses',
     sentence: 'Did Bilal ___ his homework before dinner?',
@@ -138,6 +152,7 @@ export const FILL_IN_BLANKS: FillBlankItem[] = [
   },
   {
     id: 'fb-5',
+    cefrLevel: 'B1',
     topicId: 'ch-8-perfect-tenses',
     topicTitle: 'Perfect Tenses',
     sentence: 'I have been learning English ___ three months.',
@@ -148,19 +163,43 @@ export const FILL_IN_BLANKS: FillBlankItem[] = [
   },
   {
     id: 'fb-6',
+    cefrLevel: 'B2',
+    topicId: 'ch-16-gerunds-infinitives',
+    topicTitle: 'Gerunds & Prepositions',
+    sentence: 'She is looking forward to ___ you at the seminar.',
+    hintUrdu: 'Woh seminar mein aap se mulaqat ka intezar kar rahi hai.',
+    answer: 'meeting',
+    explanation: '"Look forward to" ends with preposition "to", so it always takes verb-ing.',
+    explanationUrdu: '"Look forward to" ke baad hamesha verb-ing (meeting) lagta hai.',
+  },
+  {
+    id: 'fb-7',
+    cefrLevel: 'C1-C2',
     topicId: 'ch-12-advanced-grammar',
-    topicTitle: 'Conditionals & Advanced Grammar',
+    topicTitle: 'Conditionals & Subjunctive',
     sentence: 'If I ___ fluent, I would deliver the presentation confidently.',
     hintUrdu: 'Agar main rawani se bolta hota, toh aitemad se taqreer karta.',
     answer: 'were',
     explanation: 'Hypothetical 2nd conditional uses "were" for all subjects.',
     explanationUrdu: 'Khayali shartiya jumlay (2nd conditional) mein "I" ke saath "were" lagta hai.',
   },
+  {
+    id: 'fb-8',
+    cefrLevel: 'C1-C2',
+    topicId: 'ch-18-subjunctive-mixed-conditionals',
+    topicTitle: 'Formal Subjunctive',
+    sentence: 'It is imperative that every delegate ___ on time.',
+    hintUrdu: 'Zaroori hai ke har numainda waqt par pahunche.',
+    answer: 'arrive',
+    explanation: 'After "It is imperative that...", formal English uses the bare infinitive without -s.',
+    explanationUrdu: 'Formal subjunctive mein singular subject ke baad bhi base verb (arrive) aata hai.',
+  },
 ];
 
 export const SENTENCE_FORMATIONS: SentenceFormationItem[] = [
   {
     id: 'sf-1',
+    cefrLevel: 'A1',
     topicId: 'ch-1-sentence-structure',
     topicTitle: 'SVO Word Order',
     urduPrompt: 'Main har subah English ki mashq karta hoon.',
@@ -171,6 +210,7 @@ export const SENTENCE_FORMATIONS: SentenceFormationItem[] = [
   },
   {
     id: 'sf-2',
+    cefrLevel: 'A2',
     topicId: 'ch-6-simple-tenses',
     topicTitle: 'Past Simple Questions',
     urduPrompt: 'Kya aap ne kal kitab parhi?',
@@ -181,6 +221,7 @@ export const SENTENCE_FORMATIONS: SentenceFormationItem[] = [
   },
   {
     id: 'sf-3',
+    cefrLevel: 'B1',
     topicId: 'ch-10-passive-voice',
     topicTitle: 'Passive Voice',
     urduPrompt: 'Yahan rozana naye lafz sikhaye jate hain.',
@@ -191,6 +232,18 @@ export const SENTENCE_FORMATIONS: SentenceFormationItem[] = [
   },
   {
     id: 'sf-4',
+    cefrLevel: 'B2',
+    topicId: 'ch-17-phrasal-verbs-clauses',
+    topicTitle: 'Contrast Clauses (Despite)',
+    urduPrompt: 'Barish ke bawajood hum waqt par pahunche.',
+    words: ['on', 'reached', 'rain', 'we', 'the', 'Despite', 'time'],
+    correctSentence: 'Despite the rain we reached on time',
+    explanation: '"Despite" directly precedes a noun phrase without "of".',
+    explanationUrdu: '"Despite" ke baad seedha noun (the rain) aata hai, "of" nahi lagta.',
+  },
+  {
+    id: 'sf-5',
+    cefrLevel: 'C1-C2',
     topicId: 'ch-12-advanced-grammar',
     topicTitle: '2nd Conditional',
     urduPrompt: 'Agar mere paas waqt hota, toh main mazeed parhta.',
@@ -204,6 +257,7 @@ export const SENTENCE_FORMATIONS: SentenceFormationItem[] = [
 export const ERROR_CORRECTIONS: ErrorCorrectionItem[] = [
   {
     id: 'ec-1',
+    cefrLevel: 'A2',
     topicId: 'ch-6-simple-tenses',
     topicTitle: 'Did + V1 Rule',
     faultySentence: 'She did not went to the market yesterday.',
@@ -219,6 +273,7 @@ export const ERROR_CORRECTIONS: ErrorCorrectionItem[] = [
   },
   {
     id: 'ec-2',
+    cefrLevel: 'A2',
     topicId: 'ch-5-prepositions',
     topicTitle: 'Preposition Errors',
     faultySentence: 'We discussed about the new grammar rules.',
@@ -234,6 +289,7 @@ export const ERROR_CORRECTIONS: ErrorCorrectionItem[] = [
   },
   {
     id: 'ec-3',
+    cefrLevel: 'B1',
     topicId: 'ch-8-perfect-tenses',
     topicTitle: 'Present Perfect vs Past',
     faultySentence: 'I have graduated from university in 2022.',
@@ -249,6 +305,7 @@ export const ERROR_CORRECTIONS: ErrorCorrectionItem[] = [
   },
   {
     id: 'ec-4',
+    cefrLevel: 'A1',
     topicId: 'ch-4-pronouns',
     topicTitle: 'Reflexive Introductions',
     faultySentence: 'Myself is Hamza and I am from Multan.',
@@ -262,11 +319,44 @@ export const ERROR_CORRECTIONS: ErrorCorrectionItem[] = [
     explanation: 'Never use "Myself" as a subject; use "I am" or "My name is".',
     explanationUrdu: 'Taaruf mein kabhi "Myself" nahi bolte, hamesha "My name is" ya "I am" kahen.',
   },
+  {
+    id: 'ec-5',
+    cefrLevel: 'B2',
+    topicId: 'ch-17-phrasal-verbs-clauses',
+    topicTitle: 'Although vs But',
+    faultySentence: 'Although the exam was difficult, but she scored 90%.',
+    options: [
+      'Although the exam was difficult, she scored 90%.',
+      'Despite the exam was difficult, but she scored 90%.',
+      'Although the exam was difficult, so she scored 90%.',
+      'Because the exam was difficult, but she scored 90%.',
+    ],
+    correctSentence: 'Although the exam was difficult, she scored 90%.',
+    explanation: 'Never pair "Although" with "but" in the same sentence.',
+    explanationUrdu: '"Although" ke saath doosre hissay mein "but" kabhi nahi lagate.',
+  },
+  {
+    id: 'ec-6',
+    cefrLevel: 'C1-C2',
+    topicId: 'ch-18-subjunctive-mixed-conditionals',
+    topicTitle: 'Negative Inversion',
+    faultySentence: 'Never I have heard such an articulate speech.',
+    options: [
+      'Never have I heard such an articulate speech.',
+      'Never did I heard such an articulate speech.',
+      'Never I had heard such an articulate speech.',
+      'Never has I heard such an articulate speech.',
+    ],
+    correctSentence: 'Never have I heard such an articulate speech.',
+    explanation: 'Starting with "Never" requires auxiliary inversion: "Never + have + I + V3".',
+    explanationUrdu: 'Jumlay ke shuru mein "Never" aane par auxiliary verb ("have") subject se pehle lagta hai.',
+  },
 ];
 
 export const TRANSLATION_EXERCISES: TranslationItem[] = [
   {
     id: 'tr-1',
+    cefrLevel: 'A1',
     level: 'Beginner',
     topicTitle: 'Daily Routine (Present Simple)',
     urduSentence: 'Main rozana subah chhay bajay uthta hoon aur English parhta hoon.',
@@ -276,6 +366,7 @@ export const TRANSLATION_EXERCISES: TranslationItem[] = [
   },
   {
     id: 'tr-2',
+    cefrLevel: 'A2',
     level: 'Beginner',
     topicTitle: 'Polite Request (Modals)',
     urduSentence: 'Kya aap baraye meherbani yeh jumla dobara dohra saktay hain?',
@@ -285,6 +376,7 @@ export const TRANSLATION_EXERCISES: TranslationItem[] = [
   },
   {
     id: 'tr-3',
+    cefrLevel: 'B1',
     level: 'Intermediate',
     topicTitle: 'Present Perfect + Since/For',
     urduSentence: 'Woh pichlay do saal se is company mein kaam kar rahi hai.',
@@ -294,6 +386,7 @@ export const TRANSLATION_EXERCISES: TranslationItem[] = [
   },
   {
     id: 'tr-4',
+    cefrLevel: 'B1',
     level: 'Intermediate',
     topicTitle: 'Passive Voice',
     urduSentence: 'Yeh kitaab do sau saal pehlay likhi gayi thi.',
@@ -303,6 +396,17 @@ export const TRANSLATION_EXERCISES: TranslationItem[] = [
   },
   {
     id: 'tr-5',
+    cefrLevel: 'B2',
+    level: 'Intermediate',
+    topicTitle: 'Despite Contrast & Phrasal Verbs',
+    urduSentence: 'Mushkilaat ke bawajood usne kabhi haar nahi maani.',
+    romanUrdu: 'Mushkilaat ke bawajood usne kabhi haar nahi maani.',
+    referenceEnglish: 'Despite the difficulties, he never gave up.',
+    keyVocabHint: 'Despite the difficulties · never gave up',
+  },
+  {
+    id: 'tr-6',
+    cefrLevel: 'C1-C2',
     level: 'Advanced',
     topicTitle: '3rd Conditional',
     urduSentence: 'Agar us ne waqt par mashq ki hoti, toh woh aasani se imtihaan paas kar leta.',
@@ -315,6 +419,7 @@ export const TRANSLATION_EXERCISES: TranslationItem[] = [
 export const LISTENING_EXERCISES: ListeningExercise[] = [
   {
     id: 'ls-1',
+    cefrLevel: 'A1',
     level: 'Beginner',
     title: 'Morning Study Routine',
     titleUrdu: 'Subah ki Parhai ka Mamool',
@@ -341,6 +446,7 @@ export const LISTENING_EXERCISES: ListeningExercise[] = [
   },
   {
     id: 'ls-2',
+    cefrLevel: 'B1',
     level: 'Intermediate',
     title: 'The Science of Spaced Repetition',
     titleUrdu: 'Waqfon se Dohrane ki Science',
@@ -375,11 +481,36 @@ export const LISTENING_EXERCISES: ListeningExercise[] = [
       },
     ],
   },
+  {
+    id: 'ls-3',
+    cefrLevel: 'C1-C2',
+    level: 'Advanced',
+    title: 'Diplomatic Communication at Work',
+    titleUrdu: 'Daftar mein Shaishta aur Asardaar Guftagu',
+    audioScript:
+      'In international workplaces, direct criticism can occasionally sound abrupt. Experienced communicators soften requests by framing feedback constructively. Instead of saying "Your report is wrong," they say, "Could we revisit the figures in section two so that our proposal aligns with client expectations?" Notice how collaborative phrasing preserves clarity without creating tension.',
+    questions: [
+      {
+        id: 'ls3-q1',
+        question: 'How do experienced communicators handle feedback on a report?',
+        options: [
+          'They avoid mentioning any numbers',
+          'They frame feedback constructively and collaboratively',
+          'They send an abrupt two-word message',
+          'They rewrite the report silently',
+        ],
+        correctAnswer: 'They frame feedback constructively and collaboratively',
+        explanation: 'Collaborative phrasing ("Could we revisit...") keeps clarity without tension.',
+        explanationUrdu: 'Shaishta aur mil kar kaam karne walay andaz se baat bhi wazeh rehti hai aur taluqat bhi behtar rehte hain.',
+      },
+    ],
+  },
 ];
 
 export const READING_PASSAGES: ReadingPassage[] = [
   {
     id: 'rd-1',
+    cefrLevel: 'A1',
     level: 'Beginner',
     title: 'Small Steps Lead to Big Fluency',
     titleUrdu: 'Chotay Qadam Bari Kaamyabi ki Taraf Le Jate Hain',
@@ -416,6 +547,36 @@ export const READING_PASSAGES: ReadingPassage[] = [
   },
   {
     id: 'rd-2',
+    cefrLevel: 'B2',
+    level: 'Intermediate',
+    title: 'Why Context Beats Memorizing Word Lists',
+    titleUrdu: 'Alfaaz ke Jumlon mein Seekhna Kyun Behtar Hai',
+    passage:
+      'Memorizing isolated translations often breaks down during real conversations because English words carry nuance depending on context. Although knowing "make" and "do" individually is helpful, fluent speakers rely on collocations such as "make an effort" and "do research." Whenever you encounter a new word, reading two natural example sentences anchors both meaning and grammar simultaneously.',
+    urduGlossary: [
+      { word: 'isolated translations', urdu: 'sirf alag alag tarjumay' },
+      { word: 'collocations', urdu: 'alfaaz ke qudrati joray' },
+      { word: 'simultaneously', urdu: 'ek hi waqt mein' },
+    ],
+    questions: [
+      {
+        id: 'rd2-mid-q1',
+        question: 'Why does memorizing isolated words break down in conversation?',
+        options: [
+          'Words are too long to spell',
+          'Words carry nuance depending on context and collocations',
+          'Dictionaries never include examples',
+          'Grammar rules forbid long sentences',
+        ],
+        correctAnswer: 'Words carry nuance depending on context and collocations',
+        explanation: 'Context and natural collocations determine how words work together.',
+        explanationUrdu: 'Jumlay ke mahol aur natural word pairs (collocations) ki wajah se matlab sahi samajh aata hai.',
+      },
+    ],
+  },
+  {
+    id: 'rd-3',
+    cefrLevel: 'C1-C2',
     level: 'Advanced',
     title: 'Why Active Recall Beats Passive Reading',
     titleUrdu: 'Sirf Parhne ke Muqablay mein Active Recall Kyun Behtar Hai',
@@ -428,7 +589,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
     ],
     questions: [
       {
-        id: 'rd2-q1',
+        id: 'rd3-q1',
         question: 'What danger does passive rereading create according to the passage?',
         options: [
           'It hurts eyesight',
@@ -441,7 +602,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
         explanationUrdu: 'Baar baar sirf parhne se maharat ka jhoota ehsaas paida hota hai.',
       },
       {
-        id: 'rd2-q2',
+        id: 'rd3-q2',
         question: 'Why is retrieving an answer from memory valuable even though it feels harder?',
         options: [
           'It saves paper',
@@ -460,6 +621,7 @@ export const READING_PASSAGES: ReadingPassage[] = [
 export const WRITING_PROMPTS: WritingPrompt[] = [
   {
     id: 'wr-1',
+    cefrLevel: 'A1',
     level: 'Beginner',
     title: 'Introduce Yourself & Your Goals',
     prompt: 'Write 4 to 6 simple sentences introducing yourself, your daily routine, and why you want to learn English.',
@@ -469,6 +631,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'wr-2',
+    cefrLevel: 'B1',
     level: 'Intermediate',
     title: 'Describe a Memorable Challenge',
     prompt: 'Write a short paragraph about a problem you faced recently and how you overcame it.',
@@ -478,6 +641,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
   },
   {
     id: 'wr-3',
+    cefrLevel: 'C1-C2',
     level: 'Advanced',
     title: 'Opinion Essay: Daily Habits vs Talent',
     prompt: 'Do consistent daily habits matter more than natural talent when mastering a skill? Argue your viewpoint in 80+ words.',
@@ -490,6 +654,7 @@ export const WRITING_PROMPTS: WritingPrompt[] = [
 export const SPEAKING_DRILLS: SpeakingDrill[] = [
   {
     id: 'sp-1',
+    cefrLevel: 'A1',
     level: 'Beginner',
     category: 'Pronunciation',
     title: 'V vs W Sound Clarity',
@@ -500,6 +665,7 @@ export const SPEAKING_DRILLS: SpeakingDrill[] = [
   },
   {
     id: 'sp-2',
+    cefrLevel: 'A2',
     level: 'Beginner',
     category: 'Conversation',
     title: 'Polite Restaurant & Shop Request',
@@ -510,6 +676,7 @@ export const SPEAKING_DRILLS: SpeakingDrill[] = [
   },
   {
     id: 'sp-3',
+    cefrLevel: 'B1',
     level: 'Intermediate',
     category: 'Fluency',
     title: 'Job Interview Strength Summary',
@@ -520,9 +687,21 @@ export const SPEAKING_DRILLS: SpeakingDrill[] = [
   },
   {
     id: 'sp-4',
+    cefrLevel: 'B2',
+    level: 'Intermediate',
+    category: 'Fluency',
+    title: 'Phrasal Verb & Contrast Fluency',
+    targetPhrase: 'Despite facing initial setbacks, our team carried on and pulled off the launch.',
+    phoneticGuide: '/dɪˈspaɪt ˈfeɪsɪŋ ɪˈnɪʃl ˈsetbæks, aʊər tiːm ˈkærid ɒn ænd pʊld ɒf ðə lɔːntʃ/',
+    urduMeaning: 'Shuruati mushkilaat ke bawajood hamari team ne kaam jari rakha aur launch kamyab banaya.',
+    pronunciationTip: 'Stress "Despite" clearly and link "carried on" and "pulled off" smoothly.',
+  },
+  {
+    id: 'sp-5',
+    cefrLevel: 'C1-C2',
     level: 'Advanced',
     category: 'Pronunciation',
-    title: 'Silent Letters & Stress Precision',
+    title: 'Silent Letters & Executive Precision',
     targetPhrase: 'An honest colleague answered the subtle question thoroughly.',
     phoneticGuide: '/æn ˈɒnɪst ˈkɒliːɡ ˈɑːnsərd ðə ˈsʌtl ˈkwestʃən ˈθʌrəli/',
     urduMeaning: 'Ek imaandar saathi ne bareek sawal ka mukammal jawab diya.',

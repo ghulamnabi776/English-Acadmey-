@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useMotionValue, useSpring } from 'motion/react';
 import {
   Award,
   BellRing,
@@ -9,6 +9,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileCheck2,
   Languages,
   Layers,
@@ -65,6 +66,8 @@ interface DnaStudyHubProps {
     translationsCount: number;
     practicesCount: number;
   };
+  selectedStudyLevel: CefrLevelId | 'auto';
+  onSelectStudyLevel: (level: CefrLevelId | 'auto') => void;
   onNavigateDestination: (dest: HubCardDestination) => void;
 }
 
@@ -85,11 +88,17 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
   activeMistakesCount,
   streak,
   todaysPlanMeta,
+  selectedStudyLevel,
+  onSelectStudyLevel,
   onNavigateDestination,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [swipeDir, setSwipeDir] = useState<1 | -1>(1);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Zero-rerender GPU drag tracking via MotionValue + spring physics
+  const dragXRaw = useMotionValue(0);
+  const dragXSpring = useSpring(dragXRaw, { stiffness: 420, damping: 34, mass: 0.55 });
 
   const dragOffsetRef = useRef(0);
   const swipeDeltaRef = useRef(0);
@@ -108,6 +117,7 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
   });
   const wheelLockRef = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
+  const stripBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const todayDone = todaysLesson.tickedLessonIds.length;
   const todayTotal = todaysLesson.assignedLessonIds.length;
@@ -315,6 +325,13 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeIndex, goNext, goPrev, menuOpen, onNavigateDestination, slides]);
 
+  useEffect(() => {
+    const activeBtn = stripBtnRefs.current[activeIndex];
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [activeIndex]);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest('button') || target.closest('a')) return;
@@ -336,7 +353,8 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
       pointerDownRef.current.dragged = true;
     }
     const widthRef = Math.max(stageRef.current?.clientWidth || 600, 320);
-    dragOffsetRef.current = Math.max(-1.1, Math.min(1.1, (dx / widthRef) * 2.4));
+    dragOffsetRef.current = Math.max(-1.15, Math.min(1.15, (dx / widthRef) * 2.5));
+    dragXRaw.set(Math.max(-52, Math.min(52, dx * 0.24)));
   };
 
   const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -344,6 +362,7 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
     const dx = e.clientX - pointerDownRef.current.startX;
     pointerDownRef.current.active = false;
     dragOffsetRef.current = 0;
+    dragXRaw.set(0);
 
     if (dx <= -42) {
       goNext();
@@ -389,13 +408,13 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
         />
       </div>
 
-      {/* Subtle directional vignette scrim for text contrast without visible boxes or blur */}
+      {/* Subtle directional vignette scrim for text contrast without hiding peripheral neuron stars */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-0 z-[1] ${
           isDark
-            ? 'bg-[radial-gradient(circle_at_50%_48%,transparent_28%,rgba(3,9,18,0.68)_100%)]'
-            : 'bg-[radial-gradient(circle_at_50%_48%,transparent_30%,rgba(241,246,253,0.72)_100%)]'
+            ? 'bg-[radial-gradient(circle_at_50%_48%,transparent_34%,rgba(3,9,18,0.45)_100%)]'
+            : 'bg-[radial-gradient(circle_at_50%_48%,transparent_34%,rgba(241,246,253,0.48)_100%)]'
         }`}
       />
 
@@ -416,13 +435,19 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
               <span className="truncate">weekly test due</span>
             </button>
           ) : (
-            <span
-              className={`text-xs font-medium tracking-wide truncate tabular-nums ${
-                isDark ? 'text-sky-200/75' : 'text-[#1E3A8A]/80'
+            <button
+              onClick={() => setMenuOpen(true)}
+              className={`inline-flex items-center gap-1.5 text-xs font-medium tracking-wide truncate tabular-nums transition-colors ${
+                isDark
+                  ? 'text-sky-200/85 hover:text-[#FFB02E]'
+                  : 'text-[#1E3A8A]/85 hover:text-[#0F294D]'
               }`}
             >
-              {activeCefrLevel.id} · {activeCefrLevel.percentage}%
-            </span>
+              <span>
+                {selectedStudyLevel === 'auto' ? 'Auto' : 'Level'} · {activeCefrLevel.id} (
+                {activeCefrLevel.percentage}%)
+              </span>
+            </button>
           )}
         </div>
 
@@ -439,8 +464,47 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
           </button>
         </div>
 
-        {/* Right: Clean AI Tutor icon + lowercase "menu" matching top-right of video */}
-        <div className="flex items-center justify-end gap-5">
+        {/* Right: Theme toggle + AI Tutor + lowercase "menu" */}
+        <div className="flex items-center justify-end gap-3 sm:gap-4">
+          <div
+            role="group"
+            aria-label="Theme switch"
+            className={`inline-flex items-center rounded-full p-0.5 border text-[11px] font-semibold transition-colors ${
+              isDark
+                ? 'bg-[#081529]/90 border-sky-400/20 text-slate-300'
+                : 'bg-white/90 border-slate-300 text-slate-600 shadow-xs'
+            }`}
+          >
+            <button
+              onClick={() => {
+                if (isDark) onToggleTheme();
+              }}
+              aria-label="White Light Mode"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full transition-colors ${
+                !isDark
+                  ? 'bg-[#0F294D] text-white'
+                  : 'hover:text-white'
+              }`}
+            >
+              <Sun className="w-3 h-3" />
+              <span className="hidden md:inline">White</span>
+            </button>
+            <button
+              onClick={() => {
+                if (!isDark) onToggleTheme();
+              }}
+              aria-label="Dark Mode"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-full transition-colors ${
+                isDark
+                  ? 'bg-[#FFB02E] text-[#040C18]'
+                  : 'hover:text-[#0B1F3A]'
+              }`}
+            >
+              <Moon className="w-3 h-3" />
+              <span className="hidden md:inline">Dark</span>
+            </button>
+          </div>
+
           <button
             onClick={() => onNavigateDestination({ section: 'tutor' })}
             className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-medium tracking-wide transition-colors ${
@@ -466,10 +530,11 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
         </div>
       </header>
 
-      {/* Video-Matched Asymmetric Editorial Option Typography (No Card Box — Clean Typography Over Canvas) */}
+      {/* Video-Matched Asymmetric Editorial Option Typography (GPU-composited MotionValue drag & spring transitions) */}
       <div className="relative z-10 h-[calc(100dvh-146px)] min-h-[380px] max-w-7xl mx-auto px-6 sm:px-14 flex items-end sm:items-center pointer-events-none">
-        <div
-          className={`w-full flex ${
+        <motion.div
+          style={{ x: dragXSpring }}
+          className={`w-full flex will-change-transform ${
             currentSlide.align === 'right'
               ? 'justify-end'
               : 'justify-start sm:items-end sm:h-full sm:pb-16'
@@ -478,22 +543,62 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={currentSlide.id}
-              initial={{ opacity: 0, x: swipeDir > 0 ? 44 : -44 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: swipeDir > 0 ? -44 : 44 }}
-              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto w-full max-w-[390px]"
+              initial={{
+                opacity: 0,
+                x: swipeDir > 0 ? 78 : -78,
+                y: 12,
+                scale: 0.94,
+              }}
+              animate={{
+                opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
+              }}
+              exit={{
+                opacity: 0,
+                x: swipeDir > 0 ? -78 : 78,
+                y: -10,
+                scale: 0.95,
+              }}
+              transition={{
+                type: 'spring',
+                stiffness: 340,
+                damping: 30,
+                mass: 0.8,
+              }}
+              className="pointer-events-auto w-full max-w-[400px] will-change-transform"
             >
-              <p
+              <motion.p
+                initial={{ opacity: 0, x: swipeDir > 0 ? 22 : -22 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.28, delay: 0.02, ease: [0.16, 1, 0.3, 1] }}
                 className={`text-[11px] font-semibold uppercase tracking-[0.18em] mb-2 tabular-nums ${
                   isDark ? 'text-[#FFB02E]' : 'text-[#1E40AF]'
                 }`}
               >
                 {String(activeIndex + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')} ·{' '}
                 {currentSlide.statText}
-              </p>
+              </motion.p>
 
-              <button
+              {/* Animated energy sweep accent bar synchronized with DNA shockwave */}
+              <motion.div
+                initial={{ scaleX: 0, opacity: 0.95 }}
+                animate={{ scaleX: 1, opacity: 0.52 }}
+                transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                style={{ transformOrigin: swipeDir > 0 ? 'left center' : 'right center' }}
+                className={`h-[2px] w-24 rounded-full mb-3 ${
+                  isDark
+                    ? 'bg-gradient-to-r from-[#FFB02E] via-sky-300 to-transparent'
+                    : 'bg-gradient-to-r from-[#0F294D] via-[#3B82F6] to-transparent'
+                }`}
+              />
+
+              <motion.button
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => onNavigateDestination(currentSlide.dest)}
                 className="text-left group block w-full"
               >
@@ -506,17 +611,25 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                 >
                   {currentSlide.title}
                 </h1>
-              </button>
+              </motion.button>
 
-              <p
+              <motion.p
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
                 className={`text-sm mt-3 leading-relaxed ${
                   isDark ? 'text-[#A6B8CC]' : 'text-slate-600'
                 }`}
               >
                 {currentSlide.subtitle}
-              </p>
+              </motion.p>
 
-              <button
+              <motion.button
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.32, delay: 0.11, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ x: 3 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onNavigateDestination(currentSlide.dest)}
                 className={`mt-5 inline-flex items-center gap-2 text-sm font-semibold tracking-wide group transition-colors ${
                   isDark
@@ -530,10 +643,10 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                   }`}
                 />
                 <span>{currentSlide.ctaLabel}</span>
-              </button>
+              </motion.button>
             </motion.div>
           </AnimatePresence>
-        </div>
+        </motion.div>
       </div>
 
       {/* Minimal Bottom DNA Swipe Strip (Transparent, non-intrusive, interactive nodes) */}
@@ -559,6 +672,9 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                 return (
                   <button
                     key={slide.id}
+                    ref={(el) => {
+                      stripBtnRefs.current[idx] = el;
+                    }}
                     onClick={() => {
                       if (isSelected) {
                         onNavigateDestination(slide.dest);
@@ -578,7 +694,9 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                   >
                     {slide.label}
                     {isSelected && (
-                      <span
+                      <motion.span
+                        layoutId="dna-strip-underline"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                         className={`block h-[2px] w-full mt-0.5 rounded-full ${
                           isDark ? 'bg-[#FFB02E]' : 'bg-[#0F294D]'
                         }`}
@@ -672,59 +790,87 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                 </div>
               </div>
 
-              {/* CEFR Level Progress */}
+              {/* CEFR Level Progress & Active Syllabus Level Switcher */}
               <div
-                className={`rounded-2xl border p-4 space-y-2.5 ${
+                className={`rounded-2xl border p-4 space-y-3 ${
                   isDark
                     ? 'bg-[#081529] border-sky-400/15'
                     : 'bg-slate-50 border-slate-200'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider">
-                    English Levels (A1 → C2)
+                    Syllabus Level (A1 → C2)
                   </span>
                   <span
                     className={`text-xs font-semibold ${
                       isDark ? 'text-[#FFB02E]' : 'text-[#1E3A8A]'
                     }`}
                   >
-                    {activeCefrLevel.label}
+                    {selectedStudyLevel === 'auto' ? `Auto (${activeCefrLevel.id})` : activeCefrLevel.label}
                   </span>
                 </div>
-                {cefrProgress.map((lvl) => (
-                  <button
-                    key={lvl.id}
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onNavigateDestination({ section: 'grammar', cefrLevel: lvl.id });
-                    }}
-                    className="w-full text-left block"
-                  >
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="font-medium">
-                        {lvl.label} ({lvl.subtitle})
-                      </span>
-                      <span className="font-semibold tabular-nums">{lvl.percentage}%</span>
-                    </div>
-                    <div
-                      className={`h-1.5 rounded-full overflow-hidden ${
-                        isDark ? 'bg-sky-200/12' : 'bg-slate-200'
-                      }`}
-                    >
-                      <div
-                        className={`h-full rounded-full ${
-                          lvl.percentage >= 100
-                            ? 'bg-emerald-500'
+
+                {/* Quick Study Level Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {(['auto', 'A1', 'A2', 'B1', 'B2', 'C1-C2'] as const).map((lvlKey) => {
+                    const active = selectedStudyLevel === lvlKey;
+                    return (
+                      <button
+                        key={lvlKey}
+                        onClick={() => onSelectStudyLevel(lvlKey)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                          active
+                            ? isDark
+                              ? 'bg-[#FFB02E] text-[#040C18]'
+                              : 'bg-[#0F294D] text-white'
                             : isDark
-                            ? 'bg-[#FFB02E]'
-                            : 'bg-[#0F294D]'
+                            ? 'bg-[#0E2442] text-slate-300 hover:text-white'
+                            : 'bg-white border border-slate-200 text-slate-600 hover:text-[#0B1F3A]'
                         }`}
-                        style={{ width: `${lvl.percentage}%` }}
-                      />
-                    </div>
-                  </button>
-                ))}
+                      >
+                        {lvlKey === 'auto' ? 'Auto' : lvlKey}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="space-y-2.5 pt-1">
+                  {cefrProgress.map((lvl) => (
+                    <button
+                      key={lvl.id}
+                      onClick={() => {
+                        onSelectStudyLevel(lvl.id);
+                        setMenuOpen(false);
+                        onNavigateDestination({ section: 'grammar', cefrLevel: lvl.id });
+                      }}
+                      className="w-full text-left block"
+                    >
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-medium">
+                          {lvl.label} ({lvl.subtitle})
+                        </span>
+                        <span className="font-semibold tabular-nums">{lvl.percentage}%</span>
+                      </div>
+                      <div
+                        className={`h-1.5 rounded-full overflow-hidden ${
+                          isDark ? 'bg-sky-200/12' : 'bg-slate-200'
+                        }`}
+                      >
+                        <div
+                          className={`h-full rounded-full ${
+                            lvl.percentage >= 100
+                              ? 'bg-emerald-500'
+                              : isDark
+                              ? 'bg-[#FFB02E]'
+                              : 'bg-[#0F294D]'
+                          }`}
+                          style={{ width: `${lvl.percentage}%` }}
+                        />
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* All Study Sections */}
@@ -792,6 +938,29 @@ export const DnaStudyHub: React.FC<DnaStudyHubProps> = ({
                   </div>
                   <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
+
+                {typeof window !== 'undefined' && window.location.protocol !== 'file:' && (
+                  <a
+                    href="/api/download-html"
+                    download="Zero-to-Hero-English-Academy.html"
+                    className={`w-full text-left rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
+                      isDark
+                        ? 'bg-[#081529] hover:bg-[#0D213D] border-sky-400/20 text-sky-200'
+                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-[#0F294D]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Download className="w-5 h-5 shrink-0" />
+                      <div>
+                        <p className="text-sm font-semibold">Download 1-File HTML</p>
+                        <p className="text-xs opacity-80">
+                          Pura program aik single offline HTML file mein save karen
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 shrink-0 opacity-70" />
+                  </a>
+                )}
               </div>
             </motion.aside>
           </motion.div>

@@ -14,6 +14,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { CefrLevelId, getCefrMeta } from '../data/cefrLevels';
 import { VOCAB_CATEGORIES, VOCABULARY_BANK } from '../data/vocabularyData';
 import {
   AnkiSettings,
@@ -28,6 +29,7 @@ const WORDS_PER_PAGE = 48;
 
 interface VocabularyViewProps {
   initialTab?: 'words' | 'anki' | 'quiz' | 'dictionary';
+  activeCefrLevel?: CefrLevelId;
   vocabMap: Record<string, VocabProgressRecord>;
   customDictionary: DictionaryWord[];
   ankiSettings: AnkiSettings;
@@ -44,6 +46,7 @@ interface VocabularyViewProps {
 
 export const VocabularyView: React.FC<VocabularyViewProps> = ({
   initialTab,
+  activeCefrLevel,
   vocabMap,
   customDictionary,
   ankiSettings,
@@ -57,6 +60,9 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
     initialTab === 'anki' ? 'words' : initialTab || 'words'
   );
   const [category, setCategory] = useState<string>('all');
+  const [levelFilter, setLevelFilter] = useState<'all' | 'Beginner' | 'Intermediate' | 'Advanced'>(
+    'all'
+  );
   const [statusFilter, setStatusFilter] = useState<'all' | 'favorites' | 'learned' | 'forgotten'>(
     'all'
   );
@@ -80,7 +86,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [category, statusFilter, searchQuery]);
+  }, [category, levelFilter, statusFilter, searchQuery]);
 
   const allWords = useMemo(
     () => [...customDictionary, ...VOCABULARY_BANK],
@@ -114,6 +120,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
   const filteredWords = useMemo(() => {
     return allWords.filter((w) => {
       if (category !== 'all' && w.category !== category) return false;
+      if (levelFilter !== 'all' && w.level !== levelFilter) return false;
       const rec = vocabMap[w.id];
       if (statusFilter === 'favorites' && !rec?.favorite) return false;
       if (statusFilter === 'learned' && rec?.status !== 'learned') return false;
@@ -129,7 +136,7 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
       }
       return true;
     });
-  }, [allWords, category, statusFilter, searchQuery, vocabMap]);
+  }, [allWords, category, levelFilter, statusFilter, searchQuery, vocabMap]);
 
   const totalPages = Math.max(1, Math.ceil(filteredWords.length / WORDS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
@@ -138,7 +145,13 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
     safePage * WORDS_PER_PAGE
   );
 
-  const quizWord = VOCABULARY_BANK[quizIdx % VOCABULARY_BANK.length];
+  const quizPool = useMemo(() => {
+    if (levelFilter === 'all') return VOCABULARY_BANK;
+    const matched = VOCABULARY_BANK.filter((w) => w.level === levelFilter);
+    return matched.length > 0 ? matched : VOCABULARY_BANK;
+  }, [levelFilter]);
+
+  const quizWord = quizPool[quizIdx % quizPool.length];
   const quizOptions = useMemo(() => {
     const others = VOCABULARY_BANK.filter((w) => w.id !== quizWord.id)
       .slice(0, 3)
@@ -153,9 +166,28 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
     if (!q) return;
     setDictError(null);
 
-    const localHit = allWords.find((w) => w.word.toLowerCase() === q.toLowerCase());
+    const localHit = allWords.find(
+      (w) => w.word.toLowerCase() === q.toLowerCase() || w.romanUrdu.toLowerCase() === q.toLowerCase()
+    );
     if (localHit) {
       setAiResult(localHit);
+      return;
+    }
+
+    const isFileMode = typeof window !== 'undefined' && window.location.protocol === 'file:';
+    if (isFileMode) {
+      const partialHit = allWords.find(
+        (w) =>
+          w.word.toLowerCase().includes(q.toLowerCase()) ||
+          w.romanUrdu.toLowerCase().includes(q.toLowerCase())
+      );
+      if (partialHit) {
+        setAiResult(partialHit);
+      } else {
+        setDictError(
+          'Offline single-HTML mode mein sirf 1,500 built-in alfaaz search ho sakte hain. Live AI dictionary server mode mein chalti hai.'
+        );
+      }
       return;
     }
 
@@ -166,6 +198,10 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: q }),
       });
+      const ctype = res.headers.get('content-type') || '';
+      if (!ctype.includes('application/json')) {
+        throw new Error('Offline mode: 1,500 built-in words upar list mein search karen.');
+      }
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Dictionary lookup failed.');
@@ -281,6 +317,31 @@ export const VocabularyView: React.FC<VocabularyViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { id: 'all', label: 'All CEFR Levels' },
+              { id: 'Beginner', label: 'A1–A2 Beginner' },
+              { id: 'Intermediate', label: 'B1–B2 Intermediate' },
+              { id: 'Advanced', label: 'C1–C2 Advanced' },
+            ] as const).map((tier) => {
+              const activeTier = activeCefrLevel ? getCefrMeta(activeCefrLevel).vocabTier : null;
+              return (
+                <button
+                  key={tier.id}
+                  onClick={() => setLevelFilter(tier.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
+                    levelFilter === tier.id
+                      ? 'bg-[#0F294D] text-white dark:bg-[#FFB02E] dark:text-[#040C18]'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#102342] dark:text-slate-300 dark:hover:bg-[#173059]'
+                  }`}
+                >
+                  {tier.label}
+                  {activeTier === tier.id ? ` (${activeCefrLevel})` : ''}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
