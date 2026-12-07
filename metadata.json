@@ -1,0 +1,6 @@
+{
+  "name": "Zero to Hero English Academy",
+  "description": "Complete personal English learning platform from absolute beginner to fluent speaker with Urdu explanations, spaced repetition, chapter memory tracking, exams, and AI tutoring.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

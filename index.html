@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zero to Hero English Academy</title>
+    <meta name="description" content="Complete personal English learning platform from absolute beginner to fluent speaker with Urdu explanations, spaced repetition, chapter memory tracking, exams, and AI tutoring." />
+    <meta property="og:title" content="Zero to Hero English Academy" />
+    <meta property="og:description" content="Complete personal English learning platform from absolute beginner to fluent speaker with Urdu explanations, spaced repetition, chapter memory tracking, exams, and AI tutoring." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('zth_video_theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
+  </head>
+  <body class="bg-slate-50 text-[#0B1F3A] dark:bg-[#040C18] dark:text-slate-100 antialiased selection:bg-[#1E3A8A]/20 selection:text-[#0B1F3A] dark:selection:bg-[#FFB02E]/30 dark:selection:text-white transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
